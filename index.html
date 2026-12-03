@@ -2309,7 +2309,7 @@
 
                 // 构建项目内容
                 let itemHtml = `
-                    <div class="item-number">${item.id}</div>
+                    <div class="item-number">${itemCountNum}</div>
                     <div class="item-content">
                         <div class="item-title">${item.title}</div>
                 `;
@@ -2597,6 +2597,7 @@
     </span>
     <span class="be-dot"></span>
 </button>
+
 
 
 
@@ -3520,7 +3521,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
 /* ===== 点点熊小助手：问答面板 ===== */
 (function () {
   'use strict';
-  var VER = '202612030921';
+  var VER = '202612030952';
   var $ = function (id) { return document.getElementById(id); };
   var KB = null, ready = null, busy = false, lastQ = '', hist = [], greeted = false;
   var ai = { on: false, base: null, checked: false };
