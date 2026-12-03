@@ -2602,7 +2602,10 @@
 
 
 
-<!--BA-ENTRY--><button type="button" class="ba-entry" id="baEntry" title="编辑器哪里不会，直接问点点熊"><span class="ba-ef"></span><span class="ba-tx"><b class="ba-et">问点点熊</b><small>编辑器不会就问我</small></span><span class="ba-new">新</span></button><!--/BA-ENTRY-->
+
+
+
+<!--BA-ENTRY--><button type="button" class="ba-entry" id="baEntry" style="display:none" title="编辑器哪里不会，直接问点点熊"><span class="ba-ef"></span><span class="ba-tx"><b class="ba-et">问点点熊</b><small>编辑器不会就问我</small></span><span class="ba-new">新</span></button><!--/BA-ENTRY-->
 
 <div id="bearHome"></div>
 
@@ -3513,7 +3516,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
 /* ===== 点点熊小助手：问答面板 ===== */
 (function () {
   'use strict';
-  var VER = '202612030659';
+  var VER = '202612030742';
   var $ = function (id) { return document.getElementById(id); };
   var KB = null, ready = null, busy = false, lastQ = '', hist = [], greeted = false;
   var ai = { on: false, base: null, checked: false };
@@ -3902,7 +3905,9 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
   if (entry) entry.addEventListener('click', toggle);
   // 入口贴在左下角「小熊之家」右边：按它的实际宽度摆
   (function dock() {
-    var home = $('bearEntry'); if (!entry || !home) return;
+    var home = $('bearEntry'); if (!entry) return;
+    entry.style.display = '';            // 静态按钮先藏着，到这儿样式已就位再露出来
+    if (!home) return;
     function place() {
       var r = home.getBoundingClientRect(), cs = getComputedStyle(home);
       if (!r.width || cs.display === 'none') { entry.style.left = ''; return; }
