@@ -2615,6 +2615,7 @@
 
 
 
+
 <!--BA-ENTRY--><button type="button" class="ba-entry" id="baEntry" style="display:none" title="编辑器哪里不会，直接问点点熊"><span class="ba-q">?</span><span class="ba-tx"><b class="ba-et">问点点熊</b><small>编辑器不会就问我</small></span><span class="ba-new">新</span></button><!--/BA-ENTRY-->
 
 <div id="bearHome"></div>
@@ -3523,7 +3524,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
 /* ===== 点点熊小助手：问答面板 ===== */
 (function () {
   'use strict';
-  var VER = '202612031119';
+  var VER = '202612031121';
   var $ = function (id) { return document.getElementById(id); };
   var KB = null, ready = null, busy = false, lastQ = '', hist = [], greeted = false;
   var ai = { on: false, base: null, checked: false };
@@ -3652,7 +3653,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
       if (/^(⭐|💡|🎁|✅)/.test(l)) { out.push('<div class="ba-tipl">' + inline(l) + '</div>'); return; }
       if ((m = /^▸\s*(.*)$/.exec(l))) { out.push('<div class="ba-row">' + m[1].split(' | ').map(function (c) { return '<span>' + inline(c) + '</span>'; }).join('') + '</div>'); return; }
       if ((m = /^＞\s*(.*)$/.exec(l))) { out.push('<div class="ba-quote">' + inline(m[1]) + '</div>'); return; }
-      if ((m = /^【([^】]{1,30})】$/.exec(l))) { out.push('<div class="ba-h">' + esc(m[1]) + '</div>'); return; }
+      if ((m = /^【([^】]{1,30})】$/.exec(l)) && !/^(章节末尾|全书结束|子剧情结束|本章末尾|停止音乐|停止音效|关闭背景视频|关闭所有UI|条件结束|首个段落|段落|选项|跳转|系统|计算|final)$/i.test(m[1])) { out.push('<div class="ba-h">' + esc(m[1]) + '</div>'); return; }   // 单独一行的编辑器标记（如【章节末尾】）是写法示例，不当小标题
       out.push('<p>' + inline(l) + '</p>');
     });
     close();
