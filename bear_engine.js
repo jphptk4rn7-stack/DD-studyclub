@@ -319,9 +319,11 @@
       r.semTop = sem[order[0]];
     }
     var it = intent(q), wantVideo = /视频|录屏|看.{0,4}演示/.test(qs), planQ = isPlan(q);
-    // 问题里的具体主题词（追问时带上一题的也算）；一个都没有 = 泛问题
+    // 问题里的具体主题词（追问时带上一题的也算）；一个都没有、而且词典外剩下的字也很少（≤3 个）= 泛问题
+    // （「穿了婚纱想触发特殊剧情」这种，具体的词不在词典里，但剩下好几个字，不算泛问题）
     var topicQ = qus.filter(function (u) { return (u.kind === 'dict' || u.kind === 'en') && !BROAD.test(u.t) && !GENERIC.test(u.t) && !/^[0-9.]+$/.test(u.t); });
-    var broadQ = !topicQ.length;
+    var restCh = qus.filter(function (u) { return u.kind === 'ch' && !u.carry; }).length;
+    var broadQ = !topicQ.length && restCh <= 3;
     var qv2 = V2RE.test(q), qv1 = !qv2 && V1RE.test(q);
     var tcMax = 0;
     if (topicQ.length) r.faq.forEach(function (x) { prepFaq(FAQ[x.i]); x.tc = topicCov(FAQ[x.i], topicQ); if (x.tc > tcMax) tcMax = x.tc; });
@@ -346,7 +348,7 @@
     var tkey = topicQ.filter(function (u) { return !u.carry; });   // 具体主题词（词典词）；没有就退回全部关键词
     var keyHit = function (it, fields, ks) { return (ks || key).some(function (u) { return u.alts.some(function (a) { return fields.some(function (fd) { return it[fd].indexOf(a.t) >= 0; }); }); }); };
     // 摘原文：要命中具体主题词；泛问题不摘原文（容易摘到不相干的小节）
-    var c0 = broadQ ? null : r.ch.filter(function (x) { return keyHit(CH[x.i], ['_t', '_p', '_x'], tkey.length ? tkey : key); })[0];
+    var c0 = (broadQ || !tkey.length) ? null : r.ch.filter(function (x) { return keyHit(CH[x.i], ['_t', '_p', '_x'], tkey); })[0];
     var offTopic = sem && r.semTop < 0.8 && !key.some(function (u) { return (u.kind === 'dict' || u.kind === 'en') && !/^[0-9.]+$/.test(u.t); });
     if (offTopic) { fb = null; c0 = null; }
     if (fb && !keyHit(FAQ[fb.i], ['_q', '_k'], tkey.length ? tkey : key) && !(fb.sem >= 0.78)) fb = null;
@@ -361,9 +363,9 @@
     }
     // 前几名讲的是同一篇教程的事（意思也够像），给首选比什么都不答强
     var agree = false;
-    if (fb && sem && fb.f1 >= 0.6 && fb.sem >= 0.7 && srt[1] && srt[2]) {
+    if (fb && sem && fb.f1 >= 0.5 && fb.sem >= 0.6 && srt[1] && srt[2] && (fb.f1 >= 0.6 || Math.max(fb.sem, srt[1].sem || 0) >= 0.68)) {
       var d0 = FAQ[fb.i].d || [];
-      agree = [srt[1], srt[2]].filter(function (x) { return x.f1 >= 0.5 && (FAQ[x.i].d || []).some(function (d) { return d0.indexOf(d) >= 0; }); }).length >= 1;
+      agree = [srt[1], srt[2]].filter(function (x) { return x.f1 >= 0.45 && (FAQ[x.i].d || []).some(function (d) { return d0.indexOf(d) >= 0; }); }).length >= 1;
     }
     // 方案题：现成方案的问题整句都被问到了（rev 高），意思也沾边，就给这份方案（标「拿不准」）
     var soleOk = fb && fb.fwd >= 0.95 && gap >= 0.3 && fb.f1 >= 0.55;   // 问题里的词它全有、别的都差得远
