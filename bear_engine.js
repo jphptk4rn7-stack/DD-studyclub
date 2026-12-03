@@ -44,7 +44,7 @@
 
   // 把问题拆成检索单元：词典词（含同义词扩展）+ 剩余部分的二字组/单字
   function units(q) {
-    var s = nz(q).replace(/[`~!@#$%^&*()_+=\[\]{}|\\;:'",.<>\/?，。！？、；：“”‘’（）【】《》…—·\-]/g, ' ');
+    var s = nz(q).replace(/(\d)\.(\d)/g, '$1\u0001$2').replace(/[`~!@#$%^&*()_+=\[\]{}|\\;:'",.<>\/?，。！？、；：“”‘’（）【】《》…—·\-]/g, ' ').replace(/\u0001/g, '.');   // 2.0 / 1.0 这种版本号别被拆开
     STOP_WORDS.forEach(function (w) { if (w.length >= 2) s = s.split(w).join(' '); });
     var out = [], rest = [], seen = {};
     var push = function (t, w, kind) { if (seen[t]) return; seen[t] = 1; var alts = [{ t: t, w: 1 }]; (SYN[t] || []).forEach(function (v) { if (!seen[v]) alts.push({ t: v, w: 0.75 }); }); out.push({ t: t, w: w, kind: kind, alts: alts }); };
@@ -217,7 +217,18 @@
     });
     f._uk = (f.k || []).concat(f.al || []).map(function (p) { var u = fine(units(p)); return { u: u, k: f.tag === 'plan' ? 0.92 : u.filter(function (x) { return x.kind !== 'ch'; }).length >= 2 ? 0.85 : 0.6 }; });
     f._qk = f._q + ' / ' + f._k;
+    // 问题里有几个「具体主题词」（不算编辑器/2.0/新手这类泛词）：泛问题不该被具体问答抢答
+    f._tp = f.bq ? 0 : units(f.q).filter(function (u) { return (u.kind === 'dict' || u.kind === 'en') && !BROAD.test(u.t) && !GENERIC.test(u.t); }).length;
   }
+  // 问答的问题+标签里，盖住了用户问题里多少具体主题词（按词的稀有程度加权）
+  function topicCov(f, tq) {
+    var tot = 0, hit = 0;
+    tq.forEach(function (u) { var w = idfF(u.t); tot += w; if (u.alts.some(function (a) { return f._qk.indexOf(a.t) >= 0; })) hit += w; });
+    return tot ? hit / tot : 1;
+  }
+  // 泛词：只说了「编辑器怎么用」「新手从哪开始」这种，没说具体功能
+  var BROAD = /^(编辑器|编辑器2\.0|编辑器1\.0|2\.0|1\.0|新版编辑器|新编辑器|老编辑器|旧版编辑器|新版|旧版|老版|纯净版|纯净版编辑器|clean|clean编辑器|点点|点点穿书|点点编辑器|作品|书|书籍|作者|新手|新手必看|小白|教程|入门|上手|基础|功能|写作|创作|写书|做书|互动小说|小说|第一本|第一本书|第一步|从哪开始|从哪开始学|开始|学习|流程|步骤|区别|编辑|读者|玩家|剧情|写剧情)$/;
+  var V2RE = /2\.0|二点零|纯净版|clean|自由文本|格式转换/i, V1RE = /1\.0|一点零|老编辑器|旧版|老版|旧编辑器/;
   // 一条问答和用户问题有多像：正向（用户的词在问答的问题+标签里）× 反向（问答的问题/某个标签被用户问到）
   function faqMatch(f, qs, qus) {
     prepFaq(f);
@@ -233,7 +244,7 @@
   // 问法：how 怎么做/在哪，what 是什么/区别，why 为什么/不生效
   function intent(q) {
     q = nz(q);
-    if (/为什么|为啥|怎么不|怎么没|不生效|没反应|不显示|不出来|报错|失败|不了|没用|不对|错误|异常|消失|没变化|不见了|无效/.test(q)) return 'why';
+    if (/为什么|为啥|怎么不|怎么没|不生效|没反应|不显示|不出来|报错|失败|不了|没用|不对|错误|异常|消失|没变化|不见了|无效|停不下来|关不掉|删不掉|卖不动|卖不出|没人买|一直转|转圈|卡住|卡死|是空的|不更新|没更新|还是旧|还是0|断了/.test(q)) return 'why';
     if (/是什么|啥是|什么是|什么意思|啥意思|区别|不同|作用|干嘛|干什么|有什么用|有啥用|是啥|能做什么|适合|什么场景|哪些场景|用在哪|用途|好处/.test(q)) return 'what';
     if (/怎么|如何|怎样|咋|在哪|哪里|入口|步骤|方法|能不能|可以|能否|想要|要/.test(q)) return 'how';
     return '';
@@ -308,24 +319,38 @@
       r.semTop = sem[order[0]];
     }
     var it = intent(q), wantVideo = /视频|录屏|看.{0,4}演示/.test(qs), planQ = isPlan(q);
+    // 问题里的具体主题词（追问时带上一题的也算）；一个都没有 = 泛问题
+    var topicQ = qus.filter(function (u) { return (u.kind === 'dict' || u.kind === 'en') && !BROAD.test(u.t) && !GENERIC.test(u.t) && !/^[0-9.]+$/.test(u.t); });
+    var broadQ = !topicQ.length;
+    var qv2 = V2RE.test(q), qv1 = !qv2 && V1RE.test(q);
+    var tcMax = 0;
+    if (topicQ.length) r.faq.forEach(function (x) { prepFaq(FAQ[x.i]); x.tc = topicCov(FAQ[x.i], topicQ); if (x.tc > tcMax) tcMax = x.tc; });
     r.faq.forEach(function (x) {
       var F = FAQ[x.i], m = faqMatch(F, qs, qus);
       x.rev = m.rev; x.fwd = m.fwd; x.f1 = m.f1;
       if (sem) { x.sem = sem[x.i]; var sv = Math.max(0, Math.min(1, (x.sem - 0.5) / 0.35)); if (qs.length <= 14 && x.rev < 0.65) sv *= 0.85; x.f1 = Math.max(x.f1 * 0.55 + sv * 0.45, sv * 0.92); }
+      if (broadQ && F._tp > 0) x.f1 *= 0.72;           // 泛问题别拿具体功能的问答来答
+      if (!broadQ && F.bq) x.f1 *= 0.85;               // 问的是具体功能，别拿总览来答
+      if (qs.length <= 5 && !it && F.q.length > 10) x.f1 *= 1 - Math.min(0.1, 0.006 * (F.q.length - 10));   // 只打了个词：先给讲这个功能本身的，别给细枝末节
+      if (tcMax > 0) x.f1 *= 0.76 + 0.24 * (x.tc / tcMax);   // 别的问答盖住了用户说的功能词，这条没盖住 → 往后排
+      if ((qv2 && F.ver === '1.0') || (qv1 && F.ver === '2.0')) x.f1 *= 0.86;   // 问的是 2.0 就少拿 1.0 的做法
       if (planQ && F.tag === 'plan') x.f1 *= 1.08;
       var fi = intent(F.q);
-      if (it && fi && it !== fi) x.f1 *= (it === 'what' && fi === 'how') ? 0.9 : (it === 'how' && fi === 'what') ? 0.84 : 0.78;
+      if (it && fi && it !== fi) x.f1 *= (it === 'what' && fi === 'how') ? 0.9 : (it === 'why' && fi === 'how') ? 0.9 : (it === 'how' && fi === 'what') ? 0.84 : 0.78;
       if (isVideoFaq(F) && !wantVideo) x.f1 *= 0.8;
       if (F.tag === 'plan' && !planQ) x.f1 *= 0.85;
     });
     var srt = r.faq.slice().sort(function (a, b) { return (b.f1 - a.f1) || (b.s - a.s); });
     var fb = srt[0], gap = fb && srt[1] ? fb.f1 - srt[1].f1 : 1;
     var key = qus.filter(function (u) { return (u.kind === 'dict' || u.kind === 'en' || u.kind === 'bi') && !u.carry; });
-    var keyHit = function (it, fields) { return key.some(function (u) { return u.alts.some(function (a) { return fields.some(function (fd) { return it[fd].indexOf(a.t) >= 0; }); }); }); };
-    var c0 = r.ch.filter(function (x) { return keyHit(CH[x.i], ['_t', '_p', '_x']); })[0];
+    var tkey = topicQ.filter(function (u) { return !u.carry; });   // 具体主题词（词典词）；没有就退回全部关键词
+    var keyHit = function (it, fields, ks) { return (ks || key).some(function (u) { return u.alts.some(function (a) { return fields.some(function (fd) { return it[fd].indexOf(a.t) >= 0; }); }); }); };
+    // 摘原文：要命中具体主题词；泛问题不摘原文（容易摘到不相干的小节）
+    var c0 = broadQ ? null : r.ch.filter(function (x) { return keyHit(CH[x.i], ['_t', '_p', '_x'], tkey.length ? tkey : key); })[0];
     var offTopic = sem && r.semTop < 0.8 && !key.some(function (u) { return (u.kind === 'dict' || u.kind === 'en') && !/^[0-9.]+$/.test(u.t); });
     if (offTopic) { fb = null; c0 = null; }
-    if (fb && !keyHit(FAQ[fb.i], ['_q', '_k']) && !(fb.sem >= 0.78)) fb = null;
+    if (fb && !keyHit(FAQ[fb.i], ['_q', '_k'], tkey.length ? tkey : key) && !(fb.sem >= 0.78)) fb = null;
+    if (fb && broadQ && !(fb.sem >= 0.8 || (FAQ[fb.i].bq && fb.rev >= 0.6))) fb = null;   // 泛问题：要么意思很像，要么问答本身就是在问这个大问题
     var out = { q: q, r: r, kind: 'none' };
     var cs = c0 ? c0.s : 0;
     var chunkStrong = false;
@@ -340,10 +365,17 @@
       var d0 = FAQ[fb.i].d || [];
       agree = [srt[1], srt[2]].filter(function (x) { return x.f1 >= 0.5 && (FAQ[x.i].d || []).some(function (d) { return d0.indexOf(d) >= 0; }); }).length >= 1;
     }
-    if (fb && (fb.f1 >= 0.7 || (fb.f1 >= 0.62 && gap >= 0.1 && fb.rev >= 0.85) || agree) && !(chunkStrong && fb.f1 < 0.84)) out.kind = 'faq';
+    // 方案题：现成方案的问题整句都被问到了（rev 高），意思也沾边，就给这份方案（标「拿不准」）
+    var soleOk = fb && fb.fwd >= 0.95 && gap >= 0.3 && fb.f1 >= 0.55;   // 问题里的词它全有、别的都差得远
+    var planOk = fb && planQ && FAQ[fb.i].tag === 'plan' && fb.rev >= 0.85 && fb.f1 >= 0.5 && fb.sem >= 0.65;
+    if (fb && (fb.f1 >= 0.7 || (fb.f1 >= 0.62 && gap >= 0.08 && fb.rev >= 0.85) || agree || planOk || soleOk) && !(chunkStrong && fb.f1 < 0.84)) out.kind = 'faq';
     else if (c0 && c0.cov >= 0.5 && cs >= 3) out.kind = 'chunk';
     var f0 = fb;
-    if (out.kind === 'faq') { out.faq = FAQ[f0.i]; out.score = f0; }
+    if (out.kind === 'faq') {
+      out.faq = FAQ[f0.i]; out.score = f0;
+      out.unsure = f0.f1 < 0.7;                                     // 靠「同篇互证/领先很多」勉强选中的，提示可能不是想问的
+      if (qv2 && out.faq.ver === '1.0') out.verNote = '1.0';        // 问 2.0 却只有 1.0 的做法
+    }
     if (out.kind === 'chunk') { out.chunk = CH[c0.i]; out.score = c0; }
     if (planQ && out.kind !== 'faq' && !chunkStrong) {
       var cp2 = compose(q, r);
@@ -358,6 +390,12 @@
     r.ch.slice(0, 8).forEach(function (x) { var d = CH[x.i].d; if (!seen[d] && x.cov >= 0.3) { seen[d] = 1; out.docs.push(DOCS[d]); } });
     out.site = r.site.filter(function (x) { return x.cov >= 0.5 && /^https?:/.test(SITE[x.i].u || ''); }).map(function (x) { return SITE[x.i]; });
     if (!key.length) { out.docs = []; out.more = []; out.chunks = []; }
+    if (broadQ && out.kind === 'none') {   // 泛泛一问没答上：别乱推教程，给几条入门总览让作者点
+      out.docs = []; out.chunks = []; out.broad = true;
+      var ov = srt.filter(function (x) { return FAQ[x.i].bq; }).map(function (x) { return FAQ[x.i]; });
+      FAQ.forEach(function (f) { if (f.bq && f.g === 'm_overview' && ov.indexOf(f) < 0) ov.push(f); });
+      out.more = ov.slice(0, 4);
+    }
     return out;
   }
 
