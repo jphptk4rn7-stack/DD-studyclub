@@ -3491,7 +3491,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
 /* ===== 点点熊小助手：问答面板 ===== */
 (function () {
   'use strict';
-  var VER = '202612030304';
+  var VER = '202612030428';
   var $ = function (id) { return document.getElementById(id); };
   var KB = null, ready = null, busy = false, lastQ = '', hist = [], greeted = false;
   var ai = { on: false, base: null, checked: false };
@@ -3530,14 +3530,41 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
     opt = opt || {}; if (c) opt.signal = c.signal;
     return fetch(url, opt).finally(function () { clearTimeout(t); });
   }
+  // 按意思找：后台线程算问题向量（只在离线时加载，约 35MB，浏览器会缓存）
+  var sem = { state: 'off', worker: null, seq: 0, wait: {} };
+  function semStart() {
+    if (sem.state !== 'off' || ai.on || !window.Worker || !window.fetch) return;
+    sem.state = 'loading';
+    ensure().then(function () {
+      return fetch('bear_vec.bin?v=' + VER).then(function (r) { if (!r.ok) throw new Error('vec ' + r.status); return r.arrayBuffer(); });
+    }).then(function (buf) {
+      if (!window.BearEngine.setVecBin(buf)) throw new Error('vec mismatch');
+      var w = new Worker('bear_vec_rt/vec_worker.mjs?v=' + VER, { type: 'module' });
+      sem.worker = w;
+      w.onerror = function () { sem.state = 'fail'; };
+      w.onmessage = function (ev) {
+        var m = ev.data || {};
+        if (m.type === 'ready') sem.state = 'ready';
+        else if (m.type === 'fail') sem.state = 'fail';
+        else if (m.type === 'vec' && sem.wait[m.id]) { sem.wait[m.id](m.err ? null : m.v); delete sem.wait[m.id]; }
+      };
+    }).catch(function () { sem.state = 'fail'; });
+  }
+  function semVec(q) {
+    if (sem.state !== 'ready') return Promise.resolve(null);
+    return new Promise(function (res) {
+      var id = ++sem.seq; sem.wait[id] = res; sem.worker.postMessage({ id: id, text: q });
+      setTimeout(function () { if (sem.wait[id]) { delete sem.wait[id]; res(null); } }, 2500);
+    });
+  }
   function checkAI() {
     var b = aiBase();
-    if (b === null) { ai.checked = true; setMode(); return Promise.resolve(false); }
+    if (b === null) { ai.checked = true; setMode(); semStart(); return Promise.resolve(false); }
     return fetchT(b + '/api/bear/status', { cache: 'no-store' }, 2500)
       .then(function (r) { return r.json(); })
       .then(function (j) { ai.on = !!(j && j.ai); ai.base = b; })
       .catch(function () { ai.on = false; })
-      .then(function () { ai.checked = true; setMode(); return ai.on; });
+      .then(function () { ai.checked = true; setMode(); if (!ai.on) semStart(); return ai.on; });
   }
   function setMode() {
   }
@@ -3791,12 +3818,12 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
     var bub = addMsg('bear', '<span class="ba-dots"><i></i><i></i><i></i>&nbsp;翻教程中…</span>');
     bearThink(true);
     var t0 = Date.now();
-    ensure().then(function () {
-      var res = window.BearEngine.ask(q, { prev: lastQ });
+    ensure().then(function () { return ai.on ? null : semVec(q); }).then(function (qv) {
+      var res = window.BearEngine.ask(q, { prev: lastQ, qv: qv || undefined });
       var useAI = ai.on;
       var go = useAI ? answerAI(q, res, id, bub).catch(function (e) {
         bub.innerHTML = answerOffline(q, res, id) + '<div class="ba-note" style="text-align:left">（网络有点慢，先用教程原文回答你）</div>';
-        ai.on = false; setMode(); setTimeout(checkAI, 30000);
+        ai.on = false; setMode(); semStart(); setTimeout(checkAI, 30000);
       }) : new Promise(function (r) { setTimeout(r, Math.max(0, 450 - (Date.now() - t0))); }).then(function () { bub.innerHTML = answerOffline(q, res, id); });
       return go.then(function () {
         if (!useAI) { hist.push({ r: 'user', t: q }); hist.push({ r: 'assistant', t: res.kind === 'faq' ? res.faq.a.slice(0, 600) : res.kind === 'compose' ? res.compose.text.slice(0, 600) : res.kind === 'chunk' ? res.chunk.t.slice(0, 400) : '' }); }

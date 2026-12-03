@@ -29,7 +29,7 @@
     Object.keys(SYN).forEach(function (k) { if (k.length >= 2) DICT.add(k); SYN[k].forEach(function (v) { if (v.length >= 2 && v.length <= MAXLEN) DICT.add(v); }); });
     STOP_WORDS.forEach(function (w) { DICT.delete(w); });
     // 预处理检索字段
-    FAQ.forEach(function (f) { f._q = nz(f.q); f._k = nz((f.k || []).join(' / ')); f._a = nz(f.a); });
+    FAQ.forEach(function (f) { f._q = nz(f.q); f._k = nz((f.k || []).concat(f.al || []).join(' / ')); f._a = nz(f.a); });
     CH.forEach(function (c) { var d = DOCS[c.d] || {}; c._t = nz(d.t + ' ' + (d.t2 || '')); c._p = nz(c.p); c._x = nz(c.t.replace(/〔截图：[^〕]*〕/g, ' ')); c._i = nz((c.t.match(/〔截图：[^〕]*〕/g) || []).join(' ')); });
     SITE.forEach(function (s) { s._t = nz(s.t + ' ' + (s.n || '')); });
     DOCS.forEach(function (D, i) {
@@ -81,7 +81,7 @@
       else { buf += s[i]; i++; }
     }
     if (buf) rest.push(buf);
-    if (/[加减扣涨掉增][0-9一二三四五六七八九十百]+|[+＋\-－][0-9]+|[0-9]+点/.test(nz(q)) && !seen['变量计算']) push('变量计算', 1.1, 'dict');
+    if (/[加减扣涨掉增][0-9一二三四五六七八九十百]+|[\u4e00-\u9fa5][+＋\-－][0-9]+|[0-9]+点(?!击)/.test(nz(q)) && !/^[0-9+\-*/=×÷\s]+(等于|是)/.test(nz(q)) && !seen['变量计算']) push('变量计算', 1.1, 'dict');
     rest.forEach(function (seg) {
       seg = seg.split('').filter(function (c) { return STOP_CH.indexOf(c) < 0 && c !== ' '; }).join('');
       if (seg.length >= 2) for (var j = 0; j < seg.length - 1; j++) push(seg.substr(j, 2), 0.55, 'bi');
@@ -215,7 +215,7 @@
       var u = fine(units(p)), n = u.filter(function (x) { return x.kind !== 'ch'; }).length;
       return { u: u, k: i === 0 ? 1 : n >= 2 ? 0.85 : 0.6 };
     });
-    f._uk = (f.k || []).map(function (p) { var u = fine(units(p)); return { u: u, k: f.tag === 'plan' ? 0.92 : u.filter(function (x) { return x.kind !== 'ch'; }).length >= 2 ? 0.85 : 0.6 }; });
+    f._uk = (f.k || []).concat(f.al || []).map(function (p) { var u = fine(units(p)); return { u: u, k: f.tag === 'plan' ? 0.92 : u.filter(function (x) { return x.kind !== 'ch'; }).length >= 2 ? 0.85 : 0.6 }; });
     f._qk = f._q + ' / ' + f._k;
   }
   // 一条问答和用户问题有多像：正向（用户的词在问答的问题+标签里）× 反向（问答的问题/某个标签被用户问到）
@@ -271,25 +271,61 @@
     return { text: lines.join('\n'), d: steps.concat(video), near: near };
   }
 
+  // 按意思找：问答向量（int8），每条问答取它所有问法里最像的
+  var VEC = null;
+  function b64(s, T) { var bin = typeof atob === 'function' ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); }
+  function setVec(V) { if (!V || !FAQ.length) { VEC = null; return; } VEC = { dim: V.dim, n: V.n, scale: V.scale, data: b64(V.data, Int8Array), owner: b64(V.owner, Uint16Array) }; }
+  function setVecBin(buf) {
+    var dv = new DataView(buf);
+    if (String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)) !== 'BVEC') return false;
+    var dim = dv.getUint16(6, true), n = dv.getUint32(8, true), scale = dv.getUint32(12, true);
+    var off = 16 + n * 2; if (off % 4) off += 2;
+    var owner = new Uint16Array(buf, 16, n);
+    var max = 0; for (var i = 0; i < n; i++) if (owner[i] > max) max = owner[i];
+    if (max >= FAQ.length) return false;
+    VEC = { dim: dim, n: n, scale: scale, owner: owner, data: new Int8Array(buf, off, n * dim) };
+    return true;
+  }
+  function hasVec() { return !!VEC; }
+  function semSearch(qv) {
+    if (!VEC || !qv) return null;
+    var D = VEC.dim, best = new Float32Array(FAQ.length), i, j, s, o;
+    for (i = 0; i < VEC.n; i++) { s = 0; o = i * D; for (j = 0; j < D; j++) s += VEC.data[o + j] * qv[j]; s /= VEC.scale; var f = VEC.owner[i]; if (s > best[f]) best[f] = s; }
+    return best;
+  }
+
   // 决定怎么答
   function ask(q, opt) {
     opt = opt || {};
     var r = search(q, opt.prev);
     var qs = nz(q), qus = r.units;
+    var sem = semSearch(opt.qv);
+    if (sem) {
+      var have = {}; r.faq.forEach(function (x) { have[x.i] = x; });
+      var order = []; for (var si = 0; si < sem.length; si++) order.push(si);
+      order.sort(function (a, b) { return sem[b] - sem[a]; });
+      order.slice(0, 12).forEach(function (fi) { if (!have[fi]) { var nx = { i: fi, s: 0, cov: 0 }; r.faq.push(nx); have[fi] = nx; } });
+      r.semTop = sem[order[0]];
+    }
     var it = intent(q), wantVideo = /视频|录屏|看.{0,4}演示/.test(qs), planQ = isPlan(q);
     r.faq.forEach(function (x) {
       var F = FAQ[x.i], m = faqMatch(F, qs, qus);
       x.rev = m.rev; x.fwd = m.fwd; x.f1 = m.f1;
+      if (sem) { x.sem = sem[x.i]; var sv = Math.max(0, Math.min(1, (x.sem - 0.5) / 0.35)); if (qs.length <= 14 && x.rev < 0.65) sv *= 0.85; x.f1 = Math.max(x.f1 * 0.55 + sv * 0.45, sv * 0.92); }
+      if (planQ && F.tag === 'plan') x.f1 *= 1.08;
       var fi = intent(F.q);
       if (it && fi && it !== fi) x.f1 *= (it === 'what' && fi === 'how') ? 0.9 : (it === 'how' && fi === 'what') ? 0.84 : 0.78;
       if (isVideoFaq(F) && !wantVideo) x.f1 *= 0.8;
       if (F.tag === 'plan' && !planQ) x.f1 *= 0.85;
     });
-    var fb = r.faq.slice().sort(function (a, b) { return (b.f1 - a.f1) || (b.s - a.s); })[0];
+    var srt = r.faq.slice().sort(function (a, b) { return (b.f1 - a.f1) || (b.s - a.s); });
+    var fb = srt[0], gap = fb && srt[1] ? fb.f1 - srt[1].f1 : 1;
     var key = qus.filter(function (u) { return (u.kind === 'dict' || u.kind === 'en' || u.kind === 'bi') && !u.carry; });
     var keyHit = function (it, fields) { return key.some(function (u) { return u.alts.some(function (a) { return fields.some(function (fd) { return it[fd].indexOf(a.t) >= 0; }); }); }); };
     var c0 = r.ch.filter(function (x) { return keyHit(CH[x.i], ['_t', '_p', '_x']); })[0];
-    if (fb && !keyHit(FAQ[fb.i], ['_q', '_k'])) fb = null;
+    var offTopic = sem && r.semTop < 0.8 && !key.some(function (u) { return (u.kind === 'dict' || u.kind === 'en') && !/^[0-9.]+$/.test(u.t); });
+    if (offTopic) { fb = null; c0 = null; }
+    if (fb && !keyHit(FAQ[fb.i], ['_q', '_k']) && !(fb.sem >= 0.78)) fb = null;
     var out = { q: q, r: r, kind: 'none' };
     var cs = c0 ? c0.s : 0;
     var chunkStrong = false;
@@ -298,7 +334,13 @@
       var inPath = qf.filter(function (u) { return u.alts.some(function (a) { return cp.indexOf(a.t) >= 0; }); }).length;
       chunkStrong = c0.cov >= 0.85 && qf.length >= 2 && inPath === qf.length;
     }
-    if (fb && fb.f1 >= 0.7 && !(chunkStrong && fb.f1 < 0.84)) out.kind = 'faq';
+    // 前几名讲的是同一篇教程的事（意思也够像），给首选比什么都不答强
+    var agree = false;
+    if (fb && sem && fb.f1 >= 0.6 && fb.sem >= 0.7 && srt[1] && srt[2]) {
+      var d0 = FAQ[fb.i].d || [];
+      agree = [srt[1], srt[2]].filter(function (x) { return x.f1 >= 0.5 && (FAQ[x.i].d || []).some(function (d) { return d0.indexOf(d) >= 0; }); }).length >= 1;
+    }
+    if (fb && (fb.f1 >= 0.7 || (fb.f1 >= 0.62 && gap >= 0.1 && fb.rev >= 0.85) || agree) && !(chunkStrong && fb.f1 < 0.84)) out.kind = 'faq';
     else if (c0 && c0.cov >= 0.5 && cs >= 3) out.kind = 'chunk';
     var f0 = fb;
     if (out.kind === 'faq') { out.faq = FAQ[f0.i]; out.score = f0; }
@@ -361,5 +403,5 @@
     return null;
   }
 
-  return { isPlan: isPlan, compose: compose, docChunks: docChunks, docFaqs: docFaqs, mapText: mapText, intent: intent, init: init, units: units, search: search, ask: ask, context: context, docByTitle: docByTitle, nz: nz, get kb() { return KB; } };
+  return { setVec: setVec, setVecBin: setVecBin, hasVec: hasVec, isPlan: isPlan, compose: compose, docChunks: docChunks, docFaqs: docFaqs, mapText: mapText, intent: intent, init: init, units: units, search: search, ask: ask, context: context, docByTitle: docByTitle, nz: nz, get kb() { return KB; } };
 });
