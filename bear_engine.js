@@ -1,0 +1,365 @@
+/* 点点熊问答引擎：浏览器 window.BearEngine / node require 共用 */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.BearEngine = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var KB = null, DICT = null, MAXLEN = 10, SYN = {}, FAQ = [], CH = [], DOCS = [], SITE = [];
+  var STOP_WORDS = ['请问', '请教', '怎么样', '怎么办', '怎么', '如何', '怎样', '咋样', '咋', '为什么', '为啥', '什么', '啥', '哪里', '哪儿', '在哪', '哪个', '能不能', '可不可以', '可以', '能否', '是否', '有没有', '我想', '我要', '想要', '需要', '一下', '这个', '那个', '一个', '这样', '那样', '的话', '时候', '现在', '老是', '总是', '还是', '就是', '但是', '然后', '所以', '因为', '如果', '不了', '不能', '没有', '不行', '出来', '起来', '一直', '已经', '应该', '知道', '告诉', '帮我', '帮忙', '麻烦', '谢谢', '你好', '点点熊', '小熊', '熊熊', '自己', '别的', '某个', '某些', '一些', '这些', '那些', '我们', '大家', '东西', '的时候', '一般', '具体', '到底', '究竟'];
+  var STOP_CH = '的了吗呢啊呀吧嘛哦么着过和与或及把被让给我你他她它们是在有能会就都也还又该去来用做弄搞要想个这那些很太更最再才只并而且即如若则其之所以为对从向往到于上下里中内外前后时候请问哈呗啦咯喔哇嗯诶唉';
+  var NEG_HINT = /为什么|为啥|不生效|没反应|不显示|不出来|报错|失败|不了|不行|没用|错误|异常|卡住|消失/;
+
+  function nz(s) {
+    return String(s || '').toLowerCase()
+      .replace(/[\uff01-\uff5e]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); })
+      .replace(/\s+/g, ' ').replace(/模板/g, '模版').replace(/帐号/g, '账号');
+  }
+  function count(hay, t) {
+    if (!t) return 0; var n = 0, i = hay.indexOf(t);
+    while (i >= 0) { n++; i = hay.indexOf(t, i + t.length); }
+    return n;
+  }
+
+  function init(kb) {
+    KB = kb; FAQ = kb.faq || []; CH = kb.chunks || []; DOCS = kb.docs || []; SITE = kb.site || [];
+    SYN = {};
+    Object.keys(kb.syn || {}).forEach(function (k) { SYN[nz(k)] = kb.syn[k].map(nz); });
+    DICT = new Set();
+    (kb.dict || []).forEach(function (t) { t = nz(t); if (t.length >= 2 && t.length <= MAXLEN) DICT.add(t); });
+    Object.keys(SYN).forEach(function (k) { if (k.length >= 2) DICT.add(k); SYN[k].forEach(function (v) { if (v.length >= 2 && v.length <= MAXLEN) DICT.add(v); }); });
+    STOP_WORDS.forEach(function (w) { DICT.delete(w); });
+    // 预处理检索字段
+    FAQ.forEach(function (f) { f._q = nz(f.q); f._k = nz((f.k || []).join(' / ')); f._a = nz(f.a); });
+    CH.forEach(function (c) { var d = DOCS[c.d] || {}; c._t = nz(d.t + ' ' + (d.t2 || '')); c._p = nz(c.p); c._x = nz(c.t.replace(/〔截图：[^〕]*〕/g, ' ')); c._i = nz((c.t.match(/〔截图：[^〕]*〕/g) || []).join(' ')); });
+    SITE.forEach(function (s) { s._t = nz(s.t + ' ' + (s.n || '')); });
+    DOCS.forEach(function (D, i) {
+      D._t = nz(D.t + ' ' + (D.t2 || '')); D._s = nz(D.s || ''); D._o = nz(D.o || '');
+      var k = -1; for (var j = 0; j < SITE.length; j++) if (SITE[j].t === D.t) { k = j; break; }
+      D._ord = k >= 0 ? k : 500 + i;
+    });
+    var L = function (arr, k) { var s = 0; arr.forEach(function (x) { s += x[k].length; }); return s / Math.max(1, arr.length); };
+    AVG = { q: L(FAQ, '_q'), k: L(FAQ, '_k'), a: L(FAQ, '_a'), t: L(CH, '_t'), p: L(CH, '_p'), x: L(CH, '_x'), i: L(CH, '_i') || 1, dt: L(DOCS, '_t'), ds: L(DOCS, '_s') || 1, do: L(DOCS, '_o') || 1 };
+  }
+  var AVG = {};
+
+  // 把问题拆成检索单元：词典词（含同义词扩展）+ 剩余部分的二字组/单字
+  function units(q) {
+    var s = nz(q).replace(/[`~!@#$%^&*()_+=\[\]{}|\\;:'",.<>\/?，。！？、；：“”‘’（）【】《》…—·\-]/g, ' ');
+    STOP_WORDS.forEach(function (w) { if (w.length >= 2) s = s.split(w).join(' '); });
+    var out = [], rest = [], seen = {};
+    var push = function (t, w, kind) { if (seen[t]) return; seen[t] = 1; var alts = [{ t: t, w: 1 }]; (SYN[t] || []).forEach(function (v) { if (!seen[v]) alts.push({ t: v, w: 0.75 }); }); out.push({ t: t, w: w, kind: kind, alts: alts }); };
+    var i = 0, buf = '';
+    while (i < s.length) {
+      var hit = null;
+      if (/[a-z0-9]/.test(s[i])) {
+        var m = /^[a-z0-9_.]+/.exec(s.slice(i));
+        if (buf) { rest.push(buf); buf = ''; }
+        var w0 = m[0].replace(/\.+$/, '');
+        if (w0.length >= 2 || /[a-z]/.test(w0)) push(w0, DICT.has(w0) ? 1.1 : 0.9, 'en');
+        i += m[0].length; continue;
+      }
+      for (var L = Math.min(MAXLEN, s.length - i); L >= 2; L--) { var t = s.substr(i, L); if (DICT.has(t)) { hit = t; break; } }
+      if (hit) {
+        if (buf) { rest.push(buf); buf = ''; }
+        push(hit, 1 + Math.min(hit.length, 6) * 0.08, 'dict');
+        if (hit.length >= 3 && out.length && out[out.length - 1].t === hit) {
+          var subs = [], p = 0, nd = 0;
+          while (p < hit.length) {
+            var sh = null;
+            for (var L2 = Math.min(hit.length - 1, MAXLEN, hit.length - p); L2 >= 2; L2--) { var tt = hit.substr(p, L2); if (DICT.has(tt) && STOP_WORDS.indexOf(tt) < 0) { sh = tt; break; } }
+            if (sh) { subs.push({ t: sh, kind: 'dict' }); nd++; p += sh.length; }
+            else { var m2 = /^[a-z0-9_.]+/.exec(hit.slice(p)); if (m2) { subs.push({ t: m2[0], kind: 'en' }); nd++; p += m2[0].length; } else { if (/[\u4e00-\u9fa5]/.test(hit[p]) && STOP_CH.indexOf(hit[p]) < 0) subs.push({ t: hit[p], kind: 'ch' }); p++; } }
+          }
+          var U = out[out.length - 1];
+          if (nd >= 2 || (nd >= 1 && subs.length >= 2)) {
+            U.subs = subs;
+            subs.forEach(function (x) { if (x.kind !== 'ch' && !U.alts.some(function (a) { return a.t === x.t; })) U.alts.push({ t: x.t, w: 0.6 }); });
+          }
+        }
+        i += hit.length;
+      }
+      else { buf += s[i]; i++; }
+    }
+    if (buf) rest.push(buf);
+    if (/[加减扣涨掉增][0-9一二三四五六七八九十百]+|[+＋\-－][0-9]+|[0-9]+点/.test(nz(q)) && !seen['变量计算']) push('变量计算', 1.1, 'dict');
+    rest.forEach(function (seg) {
+      seg = seg.split('').filter(function (c) { return STOP_CH.indexOf(c) < 0 && c !== ' '; }).join('');
+      if (seg.length >= 2) for (var j = 0; j < seg.length - 1; j++) push(seg.substr(j, 2), 0.55, 'bi');
+      for (var k = 0; k < seg.length; k++) if (/[\u4e00-\u9fa5]/.test(seg[k])) push(seg[k], 0.22, 'ch');
+    });
+    return out;
+  }
+
+  var K1 = 1.2, B = 0.6;
+  function bm(tf, len, avg) { return tf ? tf * (K1 + 1) / (tf + K1 * (1 - B + B * len / Math.max(1, avg))) : 0; }
+
+  function rank(list, fields, us) {
+    var N = list.length; if (!N) return [];
+    // 每个检索词的 df/idf
+    var idf = {};
+    us.forEach(function (u) { u.alts.forEach(function (a) {
+      if (idf[a.t] !== undefined) return;
+      var df = 0; for (var i = 0; i < N; i++) { var it = list[i]; for (var f = 0; f < fields.length; f++) if (it[fields[f][0]].indexOf(a.t) >= 0) { df++; break; } }
+      idf[a.t] = Math.log(1 + (N - df + 0.5) / (df + 0.5));
+    }); });
+    var total = 0; us.forEach(function (u) { total += u.w * idf[u.t]; });
+    var res = [];
+    for (var i = 0; i < N; i++) {
+      var it = list[i], sc = 0, cov = 0, covStrong = 0;
+      for (var g = 0; g < us.length; g++) {
+        var u = us[g], best = 0, bestStrong = 0;
+        for (var a = 0; a < u.alts.length; a++) {
+          var al = u.alts[a], part = 0, strong = 0;
+          for (var f = 0; f < fields.length; f++) {
+            var F = fields[f], txt = it[F[0]], tf = count(txt, al.t);
+            if (tf) { part += F[1] * bm(tf, txt.length, AVG[F[2]]); if (F[3]) strong = 1; }
+          }
+          var v = part * al.w * idf[al.t];
+          if (v > best) best = v;
+          if (part && strong) bestStrong = Math.max(bestStrong, al.w);
+          else if (part) bestStrong = Math.max(bestStrong, al.w * 0.1);
+        }
+        sc += best * u.w;
+        if (best > 0) cov += u.w * idf[u.t] * Math.min(1, bestStrong + 0.3);
+      }
+      if (sc > 0) res.push({ i: i, s: sc, cov: total ? cov / total : 0 });
+    }
+    res.sort(function (x, y) { return y.s - x.s; });
+    return res;
+  }
+
+  var DF2 = {};
+  function bigramLive(t) {
+    if (DF2[t] === undefined) {
+      var n = 0;
+      for (var i = 0; i < FAQ.length && n < 2; i++) if (FAQ[i]._q.indexOf(t) >= 0 || FAQ[i]._k.indexOf(t) >= 0 || FAQ[i]._a.indexOf(t) >= 0) n++;
+      for (var j = 0; j < CH.length && n < 2; j++) if (CH[j]._x.indexOf(t) >= 0 || CH[j]._p.indexOf(t) >= 0) n++;
+      DF2[t] = n >= 2;
+    }
+    return DF2[t];
+  }
+  function search(q, prevQ) {
+    var us = units(q).filter(function (u) { return u.kind !== 'bi' || bigramLive(u.t); });
+    var meaningful = us.filter(function (u) { return u.kind === 'dict' || u.kind === 'en'; }).length;
+    var follow = /^(那|还有|它|这个|那个|然后|如果|要是|再|也|另外|并且|而且|但是|可是|为什么|为啥|怎么不|能不能|可以)/.test(nz(q).trim()) || nz(q).trim().length <= 5;
+    if (prevQ && follow && meaningful <= 1 && nz(q).length <= 14) {
+      units(prevQ).forEach(function (u) { if ((u.kind === 'dict' || u.kind === 'en') && !us.some(function (x) { return x.t === u.t; })) { u.w *= 0.6; u.carry = 1; us.push(u); } });
+    }
+    var faq = rank(FAQ, [['_q', 3, 'q', 1], ['_k', 2.4, 'k', 1], ['_a', 0.6, 'a', 0]], us);
+    var ch = rank(CH, [['_t', 1.4, 't', 1], ['_p', 2, 'p', 1], ['_x', 1, 'x', 0], ['_i', 0.25, 'i', 0]], us);
+    var site = rank(SITE, [['_t', 1, 't', 1]], us);
+    return { units: us, faq: faq.slice(0, 24), chAll: ch, ch: ch.slice(0, 10), site: site.slice(0, 5), neg: NEG_HINT.test(q) };
+  }
+
+  // 反向校验：问答自己的关键词有多少出现在用户问题里
+  var IDF_F = {};
+  function idfF(t) {
+    if (IDF_F[t] === undefined) { var df = 0; for (var i = 0; i < FAQ.length; i++) if (FAQ[i]._q.indexOf(t) >= 0 || FAQ[i]._k.indexOf(t) >= 0) df++; IDF_F[t] = Math.log(1 + (FAQ.length - df + 0.5) / (df + 0.5)); }
+    return IDF_F[t];
+  }
+  var GENERIC = /^(设置|设定|添加|创建|新建|修改|编辑|使用|操作|调整|弄|做|加|用|里|进行|实现|功能|东西|内容)$/;
+  function revOne(us, qs, qus) {
+    var tot = 0, hit = 0;
+    us.forEach(function (u) {
+      if (u.kind === 'ch') return;
+      var w = u.w * idfF(u.t) * (GENERIC.test(u.t) ? 0.3 : 1); tot += w;
+      var m = 0;
+      u.alts.forEach(function (a) {
+        if (qs.indexOf(a.t) >= 0) m = Math.max(m, a.w);
+        qus.forEach(function (x) { x.alts.forEach(function (b) { if (b.t === a.t) m = Math.max(m, a.w * b.w); }); });
+      });
+      hit += w * Math.min(1, m);
+    });
+    return tot ? hit / tot : 0;
+  }
+  // 用户问题的主要词有多少被这句覆盖
+  function fwdOne(us, phrase, qus) {
+    var tot = 0, hit = 0, ps = nz(phrase);
+    qus.forEach(function (u) {
+      if (u.kind === 'ch' || u.carry) return;
+      var w = u.w * idfF(u.t); tot += w;
+      var m = 0;
+      u.alts.forEach(function (a) {
+        if (ps.indexOf(a.t) >= 0) m = Math.max(m, a.w);
+        us.forEach(function (x) { x.alts.forEach(function (b) { if (b.t === a.t) m = Math.max(m, a.w * b.w); }); });
+      });
+      hit += w * Math.min(1, m);
+    });
+    return tot ? hit / tot : 0;
+  }
+  function F1(a, b) { return a + b ? 2 * a * b / (a + b) : 0; }
+  function mkUnit(t, w, kind) { var alts = [{ t: t, w: 1 }]; (SYN[t] || []).forEach(function (v) { alts.push({ t: v, w: 0.75 }); }); return { t: t, w: w, kind: kind, alts: alts }; }
+  function fine(us) {
+    var out = [], seen = {};
+    us.forEach(function (u) {
+      if (!u.subs || SYN[u.t]) { if (!seen[u.t]) { seen[u.t] = 1; out.push(u); } return; }
+      u.subs.forEach(function (x) { if (seen[x.t]) return; seen[x.t] = 1; var nu = mkUnit(x.t, x.kind === 'ch' ? 0.22 : u.w, x.kind); if (u.carry) nu.carry = 1; out.push(nu); });
+    });
+    return out;
+  }
+  // 用户的词有多少落在一段文字里（按同义词/子词权重）
+  function fwdText(qus, txt) {
+    var tot = 0, hit = 0;
+    qus.forEach(function (u) {
+      if (u.kind === 'ch' || u.carry) return;
+      var w = u.w * idfF(u.t); tot += w;
+      var m = 0; u.alts.forEach(function (a) { if (txt.indexOf(a.t) >= 0) m = Math.max(m, a.w); });
+      hit += w * m;
+    });
+    return tot ? hit / tot : 0;
+  }
+  function prepFaq(f) {
+    if (f._uq) return;
+    f._uq = fine(units(f.q));
+    f._sq = f.q.split(/[？?！!]/).filter(function (x) { return x.trim().length >= 2; }).map(function (p, i) {
+      var u = fine(units(p)), n = u.filter(function (x) { return x.kind !== 'ch'; }).length;
+      return { u: u, k: i === 0 ? 1 : n >= 2 ? 0.85 : 0.6 };
+    });
+    f._uk = (f.k || []).map(function (p) { var u = fine(units(p)); return { u: u, k: f.tag === 'plan' ? 0.92 : u.filter(function (x) { return x.kind !== 'ch'; }).length >= 2 ? 0.85 : 0.6 }; });
+    f._qk = f._q + ' / ' + f._k;
+  }
+  // 一条问答和用户问题有多像：正向（用户的词在问答的问题+标签里）× 反向（问答的问题/某个标签被用户问到）
+  function faqMatch(f, qs, qus) {
+    prepFaq(f);
+    qus = fine(qus);
+    var fwd = fwdText(qus, f._qk);
+    var rq = revOne(f._uq, qs, qus);
+    f._sq.forEach(function (x) { rq = Math.max(rq, revOne(x.u, qs, qus) * x.k); });
+    var rk = 0;
+    f._uk.forEach(function (x) { if (x.u.some(function (u) { return u.kind !== 'ch'; })) rk = Math.max(rk, revOne(x.u, qs, qus) * x.k); });
+    return { fwd: fwd, rev: Math.max(rq, rk), f1: F1(fwd, Math.max(rq, rk)) };
+  }
+
+  // 问法：how 怎么做/在哪，what 是什么/区别，why 为什么/不生效
+  function intent(q) {
+    q = nz(q);
+    if (/为什么|为啥|怎么不|怎么没|不生效|没反应|不显示|不出来|报错|失败|不了|没用|不对|错误|异常|消失|没变化|不见了|无效/.test(q)) return 'why';
+    if (/是什么|啥是|什么是|什么意思|啥意思|区别|不同|作用|干嘛|干什么|有什么用|有啥用|是啥|能做什么|适合|什么场景|哪些场景|用在哪|用途|好处/.test(q)) return 'what';
+    if (/怎么|如何|怎样|咋|在哪|哪里|入口|步骤|方法|能不能|可以|能否|想要|要/.test(q)) return 'how';
+    return '';
+  }
+  function isVideoFaq(f) { return /^想看/.test(f.q) || (/视频/.test(f.q) && /\d{1,2}[:：]\d{2}/.test(f.a)); }
+
+  var PLAN_RE = /(做|实现|搭建|搭|设计|规划|弄|加)(一个|个|一套|套|出|点)?.{0,12}(系统|玩法|机制|界面|面板|框架)|方案|流程|从零|整套|整本|整书|怎么安排|思路|背包|签到|抽卡|战斗|成就|任务清单|排行榜|合成|地图探索|商店|图鉴|周目|解谜|数值卡点|养成|多结局|累计消费|累消|随机事件|可攻略|换装玩法|日常循环|恋爱线|攻略线|道具栏|物品栏|主界面|多男主|多女主|多个男主|多个女主|第一次写|第一本书|升级系统|结局回收|结局图鉴/;
+  function isPlan(q) { return PLAN_RE.test(nz(q)); }
+  function lead(s) {
+    s = String(s || '').replace(/^想[^，：:。]{2,30}时看[，：:]/, '').replace(/^面向[^，]{2,20}，/, '');
+    var i = s.search(/[，,；](适合|供|新手从零|需要|需|想)/); if (i > 12) s = s.slice(0, i);
+    return s.replace(/^(讲解|介绍|教你|演示|讲)(了)?/, '').replace(/^如何/, '').replace(/[。，；]+$/, '');
+  }
+  function compose(q, r) {
+    var us = r.units;
+    if (!us.some(function (u) { return (u.kind === 'dict' || u.kind === 'en' || u.kind === 'bi') && !u.carry; })) return null;
+    var byDoc = {}, top = 0;
+    (r.chAll || r.ch).slice(0, 40).forEach(function (x) { var d = CH[x.i].d; if (x.cov >= 0.3 && (!byDoc[d] || x.s > byDoc[d])) byDoc[d] = x.s; if (x.s > top) top = x.s; });
+    var dr = rank(DOCS, [['_t', 2, 'dt', 1], ['_s', 1.2, 'ds', 1], ['_o', 1, 'do', 1]], us), dtop = dr.length ? dr[0].s : 0;
+    var sc = {};
+    Object.keys(byDoc).forEach(function (d) { sc[d] = 0.6 * byDoc[d] / (top || 1); });
+    dr.slice(0, 12).forEach(function (x) { if (x.cov >= 0.3) sc[x.i] = (sc[x.i] || 0) + 0.4 * x.s / (dtop || 1); });
+    var ids = Object.keys(sc).map(Number).sort(function (a, b) { return sc[b] - sc[a]; });
+    if (!ids.length) return null;
+    var best = sc[ids[0]];
+    ids = ids.filter(function (d) { return sc[d] >= best * 0.4; }).slice(0, 6);
+    var video = ids.filter(function (d) { return /^【视频】/.test(DOCS[d].t); }).slice(0, 1);
+    var steps = ids.filter(function (d) { return !/^【视频】/.test(DOCS[d].t); }).slice(0, 5).sort(function (a, b) { return DOCS[a]._ord - DOCS[b]._ord; });
+    if (steps.length < 2) return null;
+    var lines = ['这个玩法教程里没有专门讲，下面几篇跟它最相关，可以先看看：'];
+    steps.forEach(function (d) { lines.push('· 《' + DOCS[d].t + '》' + (DOCS[d].s ? '：' + lead(DOCS[d].s) + '。' : '')); });
+    if (video.length) lines.push('想看完整演示，可以看《' + DOCS[video[0]].t + '》。');
+    // 相近的现成方案
+    var near = r.faq.filter(function (x) { return FAQ[x.i].tag === 'plan' && x.cov >= 0.3; }).sort(function (a, b) { return b.s - a.s; }).slice(0, 3).map(function (x) { return FAQ[x.i].q; });
+    return { text: lines.join('\n'), d: steps.concat(video), near: near };
+  }
+
+  // 决定怎么答
+  function ask(q, opt) {
+    opt = opt || {};
+    var r = search(q, opt.prev);
+    var qs = nz(q), qus = r.units;
+    var it = intent(q), wantVideo = /视频|录屏|看.{0,4}演示/.test(qs), planQ = isPlan(q);
+    r.faq.forEach(function (x) {
+      var F = FAQ[x.i], m = faqMatch(F, qs, qus);
+      x.rev = m.rev; x.fwd = m.fwd; x.f1 = m.f1;
+      var fi = intent(F.q);
+      if (it && fi && it !== fi) x.f1 *= (it === 'what' && fi === 'how') ? 0.9 : (it === 'how' && fi === 'what') ? 0.84 : 0.78;
+      if (isVideoFaq(F) && !wantVideo) x.f1 *= 0.8;
+      if (F.tag === 'plan' && !planQ) x.f1 *= 0.85;
+    });
+    var fb = r.faq.slice().sort(function (a, b) { return (b.f1 - a.f1) || (b.s - a.s); })[0];
+    var key = qus.filter(function (u) { return (u.kind === 'dict' || u.kind === 'en' || u.kind === 'bi') && !u.carry; });
+    var keyHit = function (it, fields) { return key.some(function (u) { return u.alts.some(function (a) { return fields.some(function (fd) { return it[fd].indexOf(a.t) >= 0; }); }); }); };
+    var c0 = r.ch.filter(function (x) { return keyHit(CH[x.i], ['_t', '_p', '_x']); })[0];
+    if (fb && !keyHit(FAQ[fb.i], ['_q', '_k'])) fb = null;
+    var out = { q: q, r: r, kind: 'none' };
+    var cs = c0 ? c0.s : 0;
+    var chunkStrong = false;
+    if (c0) {
+      var cp = CH[c0.i]._t + ' ' + CH[c0.i]._p, qf = fine(qus).filter(function (u) { return u.kind === 'dict' || u.kind === 'en'; });
+      var inPath = qf.filter(function (u) { return u.alts.some(function (a) { return cp.indexOf(a.t) >= 0; }); }).length;
+      chunkStrong = c0.cov >= 0.85 && qf.length >= 2 && inPath === qf.length;
+    }
+    if (fb && fb.f1 >= 0.7 && !(chunkStrong && fb.f1 < 0.84)) out.kind = 'faq';
+    else if (c0 && c0.cov >= 0.5 && cs >= 3) out.kind = 'chunk';
+    var f0 = fb;
+    if (out.kind === 'faq') { out.faq = FAQ[f0.i]; out.score = f0; }
+    if (out.kind === 'chunk') { out.chunk = CH[c0.i]; out.score = c0; }
+    if (planQ && out.kind !== 'faq' && !chunkStrong) {
+      var cp2 = compose(q, r);
+      if (cp2) { out.kind = 'compose'; out.compose = cp2; out.faq = null; out.chunk = null; }
+    }
+    // 相关问题（别重复主答案）
+    out.more = r.faq.filter(function (x) { return x.cov >= 0.35 && x.rev >= 0.3 && !(out.kind === 'faq' && x === f0) && (planQ || FAQ[x.i].tag !== 'plan'); }).slice(0, 3).map(function (x) { return FAQ[x.i]; });
+    // 相关小节
+    out.chunks = r.ch.filter(function (x) { return x.cov >= 0.3; }).slice(0, 4).map(function (x) { return CH[x.i]; });
+    out.docs = [];
+    var seen = {};
+    r.ch.slice(0, 8).forEach(function (x) { var d = CH[x.i].d; if (!seen[d] && x.cov >= 0.3) { seen[d] = 1; out.docs.push(DOCS[d]); } });
+    out.site = r.site.filter(function (x) { return x.cov >= 0.5 && /^https?:/.test(SITE[x.i].u || ''); }).map(function (x) { return SITE[x.i]; });
+    if (!key.length) { out.docs = []; out.more = []; out.chunks = []; }
+    return out;
+  }
+
+  // 给模型用的资料包
+  function context(q, prev, nf, nc) {
+    var a = ask(q, { prev: prev });
+    var items = [];
+    a.r.faq.slice().sort(function (x, y) { return y.f1 - x.f1; }).filter(function (x) { return x.f1 >= 0.35; }).slice(0, nf || 4).forEach(function (x) {
+      var f = FAQ[x.i]; items.push({ type: 'faq', title: f.q, text: f.a, d: f.d || [], site: f.tag === 'site' });
+    });
+    a.r.ch.filter(function (x) { return x.cov >= 0.25; }).slice(0, nc || 6).forEach(function (x) {
+      var c = CH[x.i], d = DOCS[c.d]; items.push({ type: 'doc', title: d.t + (c.p ? ' › ' + c.p : ''), text: c.t, d: [c.d] });
+    });
+    return items;
+  }
+
+  // 某一篇里跟问题最相关的几段 / 几条问答
+  function docChunks(d, q, n) {
+    var list = CH.filter(function (c) { return c.d === d; });
+    if (!list.length) return [];
+    var r = rank(list, [['_p', 2, 'p', 1], ['_x', 1, 'x', 0]], units(q || ''));
+    var out = r.slice(0, n).map(function (x) { return list[x.i]; });
+    if (!out.length) out = list.slice(0, n);
+    return out.sort(function (a, b) { return CH.indexOf(a) - CH.indexOf(b); });
+  }
+  function docFaqs(d, q, n) {
+    var list = FAQ.filter(function (f) { return f.tag !== 'plan' && (f.d || []).indexOf(d) >= 0; });
+    if (!list.length) return [];
+    var r = rank(list, [['_q', 3, 'q', 1], ['_k', 2.4, 'k', 1], ['_a', 0.6, 'a', 0]], units(q || ''));
+    return r.slice(0, n).map(function (x) { return list[x.i]; });
+  }
+  // 全部教程目录（给模型看）
+  function mapText() {
+    var lines = DOCS.map(function (D, i) { return '[' + i + '] 《' + D.t + '》' + (D.s ? '：' + D.s : '') + (D.o ? '（小节：' + D.o + '）' : ''); });
+    SITE.forEach(function (st) { if (/^https?:/.test(st.u || '') && !DOCS.some(function (D) { return D.t === st.t; })) lines.push('[-] 《' + st.t + '》（只有标题，没收录正文，只能推荐去看）'); });
+    return lines.join('\n');
+  }
+
+  function docByTitle(t) {
+    var n = nz(t).replace(/[^\u4e00-\u9fa5a-z0-9]/g, '');
+    for (var i = 0; i < DOCS.length; i++) { var a = nz(DOCS[i].t).replace(/[^\u4e00-\u9fa5a-z0-9]/g, ''); if (a === n) return DOCS[i]; }
+    for (var j = 0; j < DOCS.length; j++) { var b = nz(DOCS[j].t + (DOCS[j].t2 || '')).replace(/[^\u4e00-\u9fa5a-z0-9]/g, ''); if (n.length >= 4 && b.indexOf(n.slice(0, 8)) >= 0) return DOCS[j]; }
+    return null;
+  }
+
+  return { isPlan: isPlan, compose: compose, docChunks: docChunks, docFaqs: docFaqs, mapText: mapText, intent: intent, init: init, units: units, search: search, ask: ask, context: context, docByTitle: docByTitle, nz: nz, get kb() { return KB; } };
+});

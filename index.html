@@ -1498,6 +1498,7 @@
         </div>
 
         <div class="header-right">
+            <!--BA-ENTRY--><button type="button" class="ba-entry" id="baEntry" title="编辑器哪里不会，直接问点点熊"><span class="ba-ef"></span><span class="ba-et">问点点熊</span><span class="ba-new">新</span></button><!--/BA-ENTRY-->
             <!-- 学习进度 -->
             <div class="progress-container" id="progressContainer">
                 <span class="progress-label"><i class="fas fa-star"></i>学习进度</span>
@@ -2601,7 +2602,9 @@
 <!-- ============ 白色小熊宠物 ============ -->
 <div class="bear-pet" id="bearPet" title="摸摸我 / 拖着我走">
     <div class="bear-bubble" id="bearBubble"></div>
+    <div class="ba-think"><i></i><i></i><i></i></div>
     <div class="bear-menu" id="bearMenu">
+        <button type="button" data-act="ask">💬 问我问题</button>
         <button type="button" data-act="feed">🍯 喂蜂蜜</button>
         <button type="button" data-act="sleep" id="bearSleepBtn">💤 哄睡</button>
         <button type="button" data-act="hide">🙈 藏起来</button>
@@ -2670,6 +2673,7 @@
     window.bearAddLove = addLove;
     window.petSay = function (t, ms) { say(t, ms); };
     window.petHappy = function (t, n) { beHappy(t, n); };
+    window.petWalkTo = function (px) { lastActive = Date.now(); if (mode === 'sleep') setMode('idle'); walkTo(px); };
     window.bearApplyWear = function (a) {
         bodyEl.innerHTML = typeof a === 'string' ? a : bearSVG('pet', false, a);
         const p = pet.querySelector('.bear-pupils');
@@ -2745,7 +2749,7 @@
         '找不到教程？右上角搜一搜！',
         '看完的教程会自动打勾 ✓',
         '喜欢的教程点 ♡ 收藏起来～',
-        '我是点点熊，有问题找我（但我只会卖萌）',
+        '编辑器哪里不会？点顶上「问点点熊」直接问我 ✦',
         '写故事累了就摸摸我吧 (｡･ω･｡)',
         '一小时速通整书教程，强烈推荐！',
         '偷偷告诉你：拖着我可以把我放到别处哦',
@@ -2811,7 +2815,7 @@
     function brain() {
         clearTimeout(brainTimer);
         brainTimer = setTimeout(brain, 3500 + Math.random() * 4500);
-        if (honeyEl || pet.classList.contains('hidden-pet') || pet.classList.contains('menu-open')) return;
+        if (honeyEl || pet.classList.contains('hidden-pet') || pet.classList.contains('menu-open') || document.body.classList.contains('ba-open')) return;
         if (mode === 'idle') {
             if (Date.now() - lastActive > 45000) {
                 setMode('sleep');
@@ -3348,5 +3352,556 @@
     }
 })();
 </script>
+<!--BEAR-ASSIST-->
+<style>
+/* ===== 点点熊小助手 ===== */
+.ba-entry{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px 0 6px;margin-right:12px;border:0;border-radius:999px;cursor:pointer;
+  font:700 14px/1 'Nunito',-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;color:#5b3fc4;
+  background:linear-gradient(#fff,#fff) padding-box,linear-gradient(135deg,#c4b5fd,#f9a8d4,#93c5fd) border-box;border:2px solid transparent;
+  box-shadow:0 10px 22px -14px rgba(124,92,220,.9);transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .2s;position:relative;white-space:nowrap;flex:0 0 auto}
+.ba-entry:hover{transform:translateY(-2px);box-shadow:0 14px 26px -14px rgba(124,92,220,1)}
+.ba-entry .ba-ef{width:30px;height:30px;border-radius:50%;background:#f6f1ff;display:grid;place-items:center;overflow:hidden}
+.ba-entry .ba-ef svg{width:30px;height:30px}
+.ba-entry .ba-new{position:absolute;top:-6px;right:-4px;font-size:10px;font-weight:800;color:#fff;background:linear-gradient(135deg,#f472b6,#a78bfa);padding:2px 6px;border-radius:999px;box-shadow:0 4px 10px -4px rgba(244,114,182,.9)}
+@media (max-width:1300px){.ba-entry .ba-et{display:none}.ba-entry{padding:0 4px;margin-right:0}.ba-entry .ba-new{right:-8px}}
+@media (max-width:1180px) and (min-width:769px){.header-right .search-box{width:220px}}
+
+body.ba-open .ba-entry{box-shadow:0 0 0 4px rgba(167,139,250,.22),0 10px 22px -14px rgba(124,92,220,.9)}
+
+.ba-panel{position:fixed;right:20px;bottom:18px;width:412px;height:min(640px,calc(100vh - 96px));z-index:2147483000;display:flex;flex-direction:column;
+  background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-radius:24px;
+  box-shadow:0 34px 70px -34px rgba(76,48,160,.55),0 0 0 1px rgba(167,139,250,.22);color:#3d3566;
+  font:14px/1.7 'Nunito',-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;
+  opacity:0;transform:translateY(18px) scale(.97);transform-origin:85% 100%;pointer-events:none;transition:opacity .22s,transform .3s cubic-bezier(.34,1.56,.64,1)}
+body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
+.ba-head{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 14px;border-radius:24px 24px 0 0;
+  background:linear-gradient(135deg,#f3ecff 0%,#fde9f4 60%,#e9f2ff 100%);border-bottom:1px solid #efe6fd;flex:0 0 auto}
+.ba-ava{width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center;overflow:hidden;box-shadow:0 6px 14px -8px rgba(124,92,220,.8),inset 0 0 0 2px #fff;flex:0 0 auto}
+.ba-ava svg{width:42px;height:42px}
+.ba-ttl{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.ba-ttl b{font-size:15px;color:#3d3566}
+.ba-tsub{font-style:normal}
+.ba-ttl span{font-size:12px;color:#8a82b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ba-ic{width:30px;height:30px;border:0;border-radius:10px;background:transparent;color:#8a82b3;font-size:17px;cursor:pointer;display:grid;place-items:center;flex:0 0 auto}
+.ba-ic:hover{background:rgba(255,255,255,.8);color:#5b3fc4}
+
+.ba-body{flex:1;overflow-y:auto;padding:14px 14px 6px;scroll-behavior:smooth;overscroll-behavior:contain}
+.ba-body::-webkit-scrollbar{width:6px}.ba-body::-webkit-scrollbar-thumb{background:#e4dafb;border-radius:9px}
+.ba-msg{display:flex;gap:8px;margin:0 0 14px;align-items:flex-start;animation:baIn .32s cubic-bezier(.34,1.56,.64,1)}
+@keyframes baIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ba-msg.me{justify-content:flex-end}
+.ba-mava{width:30px;height:30px;border-radius:50%;background:#fff;flex:0 0 auto;display:grid;place-items:center;overflow:hidden;box-shadow:0 0 0 1px #efe6fd}
+.ba-mava svg{width:29px;height:29px}
+.ba-bub{max-width:calc(100% - 40px);padding:10px 13px;border-radius:16px 16px 16px 6px;background:#fff;box-shadow:0 0 0 1px #eee6fd,0 8px 18px -16px rgba(91,63,180,.6);word-break:break-word}
+.ba-msg.me .ba-bub{border-radius:16px 16px 6px 16px;background:linear-gradient(135deg,#a78bfa,#e9a5f5);color:#fff;box-shadow:0 8px 18px -12px rgba(167,139,250,.9);max-width:82%}
+.ba-bub p{margin:0 0 6px}.ba-bub p:last-child{margin-bottom:0}
+.ba-bub ol,.ba-bub ul{margin:2px 0 8px;padding-left:20px}.ba-bub li{margin:2px 0}
+.ba-bub ol li::marker{color:#a78bfa;font-weight:800}.ba-bub ul li::marker{color:#c4b5fd}
+.ba-k{display:inline-block;padding:0 6px;margin:0 1px;border-radius:6px;background:#f2ecff;color:#5b3fc4;font-weight:700;font-size:13px;line-height:1.6}
+.ba-warn{margin:8px 0 4px;padding:7px 10px;border-radius:10px;background:#fff6ec;color:#9a4b14;font-size:13px;border-left:3px solid #fdba74}
+.ba-warn::before{content:'⚠️ '}
+.ba-tipl{margin:6px 0;padding:6px 10px;border-radius:10px;background:#f4fbf8;color:#2f6b58;font-size:13px}
+.ba-h{margin:8px 0 2px;font-weight:800;color:#5b3fc4;font-size:13px}
+.ba-quote{margin:6px 0;padding:6px 10px;border-radius:8px;background:#f8f6fd;color:#6b6394;font-size:13px}
+.ba-row{display:flex;gap:6px;margin:3px 0;font-size:12.5px}.ba-row span{flex:1;padding:4px 7px;border-radius:7px;background:#f8f6fd;min-width:0}
+.ba-from{font-size:12px;color:#8a82b3;margin:0 0 6px;display:flex;align-items:center;gap:6px}
+.ba-from b{color:#6b4fd8;font-weight:700}
+.ba-shots{font-size:12px;color:#a49dc9;margin-top:4px}
+.ba-more-txt{display:none}.ba-bub.ba-exp .ba-more-txt{display:block}.ba-bub.ba-exp .ba-expbtn{display:none}
+.ba-expbtn{border:0;background:none;color:#7c5ce0;font-weight:700;font-size:12.5px;cursor:pointer;padding:2px 0}
+.ba-src{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px dashed #ebe3fb}
+.ba-src-l{font-size:12px;color:#8a82b3;margin-right:2px}
+.ba-doc{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:3px 9px;border-radius:999px;background:#f7f3ff;color:#5b3fc4;font-size:12px;font-weight:700;text-decoration:none;border:1px solid #ece3fd;transition:background .15s}
+.ba-doc:hover{background:#efe7ff}
+.ba-doc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ba-doc i{font-style:normal;font-size:10px;color:#fff;background:#f472b6;border-radius:6px;padding:0 4px}
+.ba-site{font-size:12px;color:#0f8a6a;background:#e7f8f3;border-radius:999px;padding:3px 9px;font-weight:700}
+.ba-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.ba-chips-l{width:100%;font-size:12px;color:#8a82b3}
+.ba-chip{border:1px solid #e6dafd;background:#faf7ff;color:#6b4fd8;border-radius:999px;padding:5px 11px;font:600 12.5px/1.35 inherit;cursor:pointer;text-align:left;transition:transform .15s,background .15s}
+.ba-chip:hover{background:#f1eaff;transform:translateY(-1px)}
+.ba-chip.ghost{background:none;border-style:dashed;color:#8a82b3}
+.ba-fb{display:flex;gap:6px;margin-top:8px}
+.ba-fb button{border:0;background:#f7f5fc;color:#8a82b3;border-radius:999px;padding:3px 10px;font:600 12px/1.5 inherit;cursor:pointer}
+.ba-fb button:hover{background:#efe9fb;color:#5b3fc4}
+.ba-fb button.on{background:#ede5ff;color:#5b3fc4}
+.ba-fb.done button:not(.on){display:none}
+.ba-dots{display:inline-flex;gap:4px;align-items:center;color:#8a82b3;font-size:13px}
+.ba-dots i{width:6px;height:6px;border-radius:50%;background:#c4b5fd;animation:baDot 1s infinite ease-in-out}
+.ba-dots i:nth-child(2){animation-delay:.15s}.ba-dots i:nth-child(3){animation-delay:.3s}
+@keyframes baDot{0%,80%,100%{transform:translateY(0);opacity:.5}40%{transform:translateY(-5px);opacity:1}}
+.ba-cursor::after{content:'▍';color:#c4b5fd;animation:baBlink 1s steps(2) infinite}
+@keyframes baBlink{50%{opacity:0}}
+
+.ba-foot{flex:0 0 auto;padding:8px 12px 10px;border-top:1px solid #f1ebfc}
+.ba-form{display:flex;align-items:flex-end;gap:8px;background:#f8f5ff;border-radius:16px;padding:6px 6px 6px 12px;box-shadow:inset 0 0 0 1px #ebe3fb;transition:box-shadow .15s}
+.ba-form:focus-within{box-shadow:inset 0 0 0 2px #c4b5fd;background:#fff}
+.ba-form textarea{flex:1;border:0;outline:0;background:transparent;resize:none;font:14px/1.6 inherit;color:#3d3566;max-height:120px;padding:5px 0;min-height:24px}
+.ba-form textarea::placeholder{color:#b1a9d4}
+.ba-send{width:36px;height:36px;border:0;border-radius:12px;cursor:pointer;color:#fff;font-size:16px;flex:0 0 auto;
+  background:linear-gradient(135deg,#a78bfa,#f472b6);box-shadow:0 8px 16px -10px rgba(167,139,250,1);transition:transform .15s,opacity .15s}
+.ba-send:hover{transform:translateY(-1px)}.ba-send:disabled{opacity:.45;cursor:default;transform:none}
+.ba-note{font-size:11px;color:#b1a9d4;margin-top:6px;text-align:center}
+
+/* 小熊思考 */
+.bear-pet .ba-think{position:absolute;left:50%;top:-14px;transform:translateX(-50%);display:none;gap:4px;padding:6px 10px;border-radius:14px;background:#fff;box-shadow:0 6px 16px -8px rgba(91,63,180,.6);z-index:3}
+.bear-pet .ba-think i{width:6px;height:6px;border-radius:50%;background:#a78bfa;animation:baDot 1s infinite ease-in-out}
+.bear-pet .ba-think i:nth-child(2){animation-delay:.15s}.bear-pet .ba-think i:nth-child(3){animation-delay:.3s}
+.bear-pet.ba-thinking .ba-think{display:flex}
+.bear-pet.ba-thinking .bear-bubble{opacity:0!important}
+
+/* 搜索结果里的入口 */
+.ba-scard{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:12px 14px;border-radius:18px;cursor:pointer;
+  background:linear-gradient(135deg,#f6f0ff,#fdeef6);box-shadow:0 0 0 1px #ece3fd;transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+.ba-scard:hover{transform:translateY(-2px)}
+.ba-scard .ba-ef{width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;overflow:hidden;flex:0 0 auto}
+.ba-scard .ba-ef svg{width:38px;height:38px}
+.ba-scard .ba-sct{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.45}
+.ba-scard .ba-sct b{color:#3d3566;font-size:14.5px}
+.ba-scard .ba-sct span{color:#7d76a8;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ba-scard .ba-scb{border:0;border-radius:999px;padding:8px 16px;color:#fff;font:700 13px/1 inherit;cursor:pointer;background:linear-gradient(135deg,#a78bfa,#f472b6);white-space:nowrap}
+
+@media (max-width:760px){
+  .ba-panel{left:8px;right:8px;bottom:8px;width:auto;height:min(78vh,620px);border-radius:20px}
+  .ba-head{border-radius:20px 20px 0 0}
+  .ba-tsub{display:none}
+}
+
+.ba-il{color:#6d4fe0;font-weight:700;text-decoration:none;border-bottom:1.5px dashed #c4b5fd;padding:0 1px;border-radius:3px;transition:background .15s}
+.ba-il:hover{background:#f1eaff;border-bottom-style:solid}
+.ba-tt{color:#6b6394;font-weight:600}
+.ba-reading{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:13px;color:#8a82b3}
+.ba-rd{font-size:12px;color:#7c5ce0;background:#f6f1ff;border-radius:999px;padding:1px 8px;animation:baIn .3s both}
+
+</style>
+<div class="ba-panel" id="baPanel" role="dialog" aria-label="点点熊小助手">
+  <div class="ba-head">
+    <div class="ba-ava"></div>
+    <div class="ba-ttl"><b>点点熊<i class="ba-tsub"> · 编辑器小助手</i></b><span id="baSub">读过教程站的所有教程 · 不会就问我</span></div>
+    <button type="button" class="ba-ic" id="baNew" title="新开一轮对话">↺</button>
+    <button type="button" class="ba-ic" id="baClose" title="收起（Esc）">✕</button>
+  </div>
+  <div class="ba-body" id="baBody"></div>
+  <div class="ba-foot">
+    <form class="ba-form" id="baForm" autocomplete="off"><textarea id="baInput" rows="1" maxlength="300" placeholder="问点什么，比如：跳转条件怎么设置？"></textarea><button type="submit" class="ba-send" id="baSend" title="发送（Enter）">➤</button></form>
+    <div class="ba-note">我只照教程回答，答得不对点 👎 告诉我 · Shift+Enter 换行</div>
+  </div>
+</div>
+<script>
+/* ===== 点点熊小助手：问答面板 ===== */
+(function () {
+  'use strict';
+  var VER = '202612030304';
+  var $ = function (id) { return document.getElementById(id); };
+  var KB = null, ready = null, busy = false, lastQ = '', hist = [], greeted = false;
+  var ai = { on: false, base: null, checked: false };
+  var panel = $('baPanel'), body = $('baBody'), input = $('baInput'), form = $('baForm'), send = $('baSend'), entry = $('baEntry');
+  var pet = $('bearPet');
+  if (!panel) return;
+
+  var HOT = ['我想做一个好感度系统，好感高走好结局、低走坏结局', '怎么做一个背包，能看到自己有哪些道具？', '想做每天安排日程的养成玩法，日期会往后走', '怎么做每日签到？', '怎么新建变量？', '跳转条件怎么设置？', '怎么让玩家给主角起名字？', '怎么做多结局？', '衣橱怎么创建？', '选项为什么看不到或者点不了？',
+    '怎么在对话里打开一个自定义UI？', 'AI生成封面在哪？', '怎么把 txt 小说导进编辑器？', '子剧情是什么？', '段落为什么会断路？', '付费点怎么设计比较好？',
+    '背景音乐在哪里加？', '永久变量和普通变量有什么区别？', '声绘AI怎么给整本书配音？', '图片要转成什么格式再上传？', '变量监听是干什么的？', '语句的执行顺序是怎样的？'];
+
+  // ---------- 加载 ----------
+  function loadScript(src) {
+    return new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = src + '?v=' + VER; s.async = true;
+      s.onload = res; s.onerror = function () { rej(new Error('load ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+  function ensure() {
+    if (!ready) ready = (window.BearEngine ? Promise.resolve() : loadScript('bear_engine.js'))
+      .then(function () { return window.BEAR_KB ? null : loadScript('bear_kb.js'); })
+      .then(function () { KB = window.BEAR_KB; window.BearEngine.init(KB); $('baSub').textContent = '读过 ' + KB.docs.length + ' 篇教程 · 不会就问我'; })
+      .catch(function (e) { ready = null; throw e; });
+    return ready;
+  }
+  function aiBase() {
+    if (window.__BA_FORCE_KB) return null;
+    if (location.protocol === 'file:') return 'http://127.0.0.1:18768';
+    if (/github\.io$/i.test(location.hostname)) return null;
+    return '';
+  }
+  function fetchT(url, opt, ms) {
+    var c = window.AbortController ? new AbortController() : null;
+    var t = c && setTimeout(function () { c.abort(); }, ms || 4000);
+    opt = opt || {}; if (c) opt.signal = c.signal;
+    return fetch(url, opt).finally(function () { clearTimeout(t); });
+  }
+  function checkAI() {
+    var b = aiBase();
+    if (b === null) { ai.checked = true; setMode(); return Promise.resolve(false); }
+    return fetchT(b + '/api/bear/status', { cache: 'no-store' }, 2500)
+      .then(function (r) { return r.json(); })
+      .then(function (j) { ai.on = !!(j && j.ai); ai.base = b; })
+      .catch(function () { ai.on = false; })
+      .then(function () { ai.checked = true; setMode(); return ai.on; });
+  }
+  function setMode() {
+  }
+
+  // ---------- 小工具 ----------
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function normT(x) { return String(x || '').replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, '').toLowerCase(); }
+  function unesc(x) { return String(x).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); }
+  function findDoc(t) {
+    if (!KB) return null;
+    var n = normT(t), i, D;
+    if (n.length < 2) return null;
+    for (i = 0; i < KB.docs.length; i++) { D = KB.docs[i]; if (normT(D.t) === n || (D.t2 && normT(D.t2) === n)) return { u: D.u, t: D.t, s: siteOf(D.t) }; }
+    for (i = 0; i < KB.site.length; i++) if (/^https?:/.test(KB.site[i].u || '') && normT(KB.site[i].t) === n) return { u: KB.site[i].u, t: KB.site[i].t, s: KB.site[i] };
+    if (n.length >= 5) for (i = 0; i < KB.docs.length; i++) { D = KB.docs[i]; var a = normT(D.t); if (a.indexOf(n) >= 0 || (a.length >= 5 && n.indexOf(a) >= 0)) return { u: D.u, t: D.t, s: siteOf(D.t) }; }
+    return null;
+  }
+  function titleLink(whole, inner) {
+    var x = findDoc(unesc(inner));
+    if (!x) return '<span class="ba-tt">' + whole + '</span>';
+    return '<a class="ba-il" href="' + esc(x.u) + '" target="_blank" rel="noopener" title="打开教程"' + (x.s ? ' data-cat="' + esc(x.s.c) + '" data-id="' + x.s.id + '"' : '') + ' data-t="' + esc(x.t) + '">' + whole + '</a>';
+  }
+  function inline(s) {
+    var str = esc(s), out = '', last = 0, re = /《([^《》]{2,60})》/g, m;
+    while ((m = re.exec(str))) { out += inlineRest(str.slice(last, m.index)) + titleLink(m[0], m[1]); last = re.lastIndex; }
+    return out + inlineRest(str.slice(last));
+  }
+  function inlineRest(str) {
+    return str
+      .replace(/「([^」]{1,40})」/g, '<span class="ba-k">$1</span>')
+      .replace(/【([^】]{1,24})】/g, '<span class="ba-k">【$1】</span>')
+      .replace(/\*\*([^*]{1,80})\*\*/g, '<b>$1</b>')
+      .replace(/(https?:\/\/[^\s<>）)」，。]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  }
+  function fmt(text) {
+    var out = [], list = null;
+    function close() { if (list) { out.push('</' + list + '>'); list = null; } }
+    String(text || '').replace(/\r/g, '').split('\n').forEach(function (raw) {
+      var l = raw.trim(), m;
+      if (!l) { close(); return; }
+      if ((m = /^(\d{1,2})[.、)]\s*(.+)$/.exec(l)) && !/^\d+[.]\d/.test(l)) {
+        if (list !== 'ol') { close(); out.push('<ol' + (m[1] !== '1' ? ' start="' + m[1] + '"' : '') + '>'); list = 'ol'; }
+        out.push('<li>' + inline(m[2]) + '</li>'); return;
+      }
+      if ((m = /^\s*[·•\-*]\s+(.+)$/.exec(raw)) || (m = /^[·•]\s*(.+)$/.exec(l))) {
+        if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; }
+        out.push('<li>' + inline(m[1]) + '</li>'); return;
+      }
+      close();
+      if (/^⚠️/.test(l)) { out.push('<div class="ba-warn">' + inline(l.replace(/^⚠️\s*/, '')) + '</div>'); return; }
+      if (/^(⭐|💡|🎁|✅)/.test(l)) { out.push('<div class="ba-tipl">' + inline(l) + '</div>'); return; }
+      if ((m = /^▸\s*(.*)$/.exec(l))) { out.push('<div class="ba-row">' + m[1].split(' | ').map(function (c) { return '<span>' + inline(c) + '</span>'; }).join('') + '</div>'); return; }
+      if ((m = /^＞\s*(.*)$/.exec(l))) { out.push('<div class="ba-quote">' + inline(m[1]) + '</div>'); return; }
+      if ((m = /^【([^】]{1,30})】$/.exec(l))) { out.push('<div class="ba-h">' + esc(m[1]) + '</div>'); return; }
+      out.push('<p>' + inline(l) + '</p>');
+    });
+    close();
+    return out.join('');
+  }
+  function face() {
+    var s = $('petSummon');
+    return s && s.innerHTML.indexOf('<svg') >= 0 ? s.innerHTML : (document.querySelector('.logo-bear') || {}).innerHTML || '🐻';
+  }
+  function paintFaces() {
+    var f = face();
+    document.querySelectorAll('.ba-ava,.ba-ef,.ba-mava').forEach(function (el) { el.innerHTML = f; });
+  }
+  function scroll() { body.scrollTop = body.scrollHeight + 999; }
+
+  // ---------- 出处 ----------
+  function siteOf(title) {
+    if (!KB) return null;
+    for (var i = 0; i < KB.site.length; i++) if (KB.site[i].t === title) return KB.site[i];
+    return null;
+  }
+  function docLink(d) {
+    var D = KB.docs[d]; if (!D) return '';
+    var s = siteOf(D.t);
+    var on = s ? ' data-cat="' + esc(s.c) + '" data-id="' + s.id + '"' : '';
+    return '<a class="ba-doc" href="' + esc(D.u) + '" target="_blank" rel="noopener"' + on + ' title="打开教程原文">📖 <span>' + esc(D.t) + '</span>' + (D.mine ? '<i>图文</i>' : '') + '</a>';
+  }
+  function siteLink(s) {
+    return '<a class="ba-doc" href="' + esc(s.u) + '" target="_blank" rel="noopener" data-cat="' + esc(s.c) + '" data-id="' + s.id + '">📖 <span>' + esc(s.t) + '</span></a>';
+  }
+  function srcRow(ds, label) {
+    var seen = {}, html = '';
+    (ds || []).forEach(function (d) { if (!seen[d] && KB.docs[d]) { seen[d] = 1; html += docLink(d); } });
+    return html ? '<div class="ba-src"><span class="ba-src-l">' + (label || '出处') + '</span>' + html + '</div>' : '';
+  }
+  function bigr(s) { s = String(s).replace(/[^一-龥a-zA-Z0-9]/g, ''); var g = {}; for (var i = 0; i < s.length - 1; i++) g[s.substr(i, 2)] = 1; return g; }
+  function similar(a, b) { var A = bigr(a), B = bigr(b), n = 0, na = 0, nb = 0, k; for (k in A) { na++; if (B[k]) n++; } for (k in B) nb++; return n / Math.max(1, Math.min(na, nb)) >= 0.6; }
+  function dedupe(list, ref) { var out = []; (list || []).forEach(function (q) { if (ref && similar(q, ref)) return; if (!out.some(function (x) { return similar(x, q); })) out.push(q); }); return out; }
+  function bodyWithSrc(text, ds) {
+    var bodyHtml = fmt(text), linked = {};
+    bodyHtml.replace(/data-t="([^"]+)"/g, function (m0, t) { linked[unesc(t)] = 1; return m0; });
+    ds = (ds || []).filter(function (d) { return KB.docs[d] && !linked[KB.docs[d].t]; });
+    return bodyHtml + (ds.length ? srcRow(ds.slice(0, 4), Object.keys(linked).length ? '也参考了' : '出处') : '');
+  }
+  function chips(list, label) {
+    if (!list || !list.length) return '';
+    return '<div class="ba-chips">' + (label ? '<div class="ba-chips-l">' + label + '</div>' : '') +
+      list.map(function (q) { return '<button type="button" class="ba-chip" data-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div>';
+  }
+  function fbRow(id) { return '<div class="ba-fb" data-id="' + id + '"><button type="button" data-fb="up">👍 有帮助</button><button type="button" data-fb="down">👎 没答到</button></div>'; }
+
+  // ---------- 消息 ----------
+  function addMsg(who, html, cls) {
+    var m = document.createElement('div');
+    m.className = 'ba-msg ' + who;
+    m.innerHTML = (who === 'bear' ? '<div class="ba-mava">' + face() + '</div>' : '') + '<div class="ba-bub' + (cls ? ' ' + cls : '') + '">' + html + '</div>';
+    body.appendChild(m); scroll();
+    return m.querySelector('.ba-bub');
+  }
+  function greet() {
+    if (greeted) return; greeted = true;
+    var hot = HOT.slice().sort(function () { return Math.random() - .5; }).slice(0, 5);
+    addMsg('bear', '<p>你好呀，我是点点熊 ✦</p><p>教程站里的编辑器教程我都读过了，哪里不会、某个功能在哪、为什么不生效，直接问我就行～</p>' +
+      chips(hot, '大家常问：') + '<div class="ba-chips"><button type="button" class="ba-chip ghost" data-act="more">换一批</button></div>');
+  }
+
+  // ---------- 记录 ----------
+  var LOGK = 'bear_ask_log';
+  function log(rec) {
+    try { var a = JSON.parse(localStorage.getItem(LOGK) || '[]'); a.push(rec); if (a.length > 200) a = a.slice(-200); localStorage.setItem(LOGK, JSON.stringify(a)); } catch (e) {}
+    if (ai.base !== null && ai.checked) fetchT(ai.base + '/api/bear/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rec) }, 3000).catch(function () {});
+  }
+  var seq = 0, recs = {};
+
+  // ---------- 闲聊 ----------
+  var TALK = [
+    [/^(你好|您好|hi|hello|嗨|哈喽|哈啰|在吗|在不在|hey|早上好|晚上好|中午好)[!！。.~～\s]*$/i, function () { return pick(['在的在的！编辑器哪里不会，直接问我～', '你好呀 ✦ 想问点什么？比如「跳转条件怎么设置」']); }],
+    [/^(谢谢|多谢|感谢|thx|thanks|thank you|谢啦|谢谢你|好的谢谢|谢了)/i, function () { if (window.petHappy) window.petHappy('嘿嘿 ♡', 5); return pick(['不客气～有问题随时叫我 ♡', '能帮上忙就好啦 (๑•̀ㅂ•́)و✧']); }],
+    [/^(你是谁|你叫什么|你是什么|介绍一下你自己|你是谁呀)[?？]?$/, function () { return '我是点点熊，教程站的小管家，现在兼职编辑器小助手。教程站里的教程我都读过，编辑器怎么用直接问我就好～'; }],
+    [/(好可爱|真可爱|喜欢你|爱你|抱抱|贴贴|摸摸头)/, function () { if (window.bearAddLove) window.bearAddLove(1); if (window.petHappy) window.petHappy('(〃▽〃)', 6); return '嘿嘿…被你夸得耳朵都热了 (〃▽〃) 有不会的也要记得来问我哦'; }],
+    [/^(好的|好|嗯嗯?|哦|ok|okk|收到|明白|懂了|知道了|了解)[!！。.~～\s]*$/i, function () { return '好嘞～还有不会的随时问我 ✦'; }]
+  ];
+
+  // ---------- 小熊配合 ----------
+  function bearThink(on) { if (pet) pet.classList.toggle('ba-thinking', !!on); }
+  function bearNear() {
+    if (!window.petWalkTo || window.innerWidth < 760 || !pet || pet.classList.contains('hidden-pet')) return;
+    var r = panel.getBoundingClientRect();
+    window.petWalkTo(Math.max(8, r.left - pet.offsetWidth - 4));
+  }
+
+  // ---------- 回答（离线） ----------
+  function cleanChunk(t) {
+    var n = 0;
+    var lines = t.split('\n').filter(function (l) { if (/^〔截图：/.test(l)) { n++; return false; } return true; });
+    return { lines: lines, shots: n };
+  }
+  function answerOffline(q, res, id) {
+    var html = '', ref = '';
+    if (res.kind === 'faq') {
+      var f = res.faq; ref = 'faq:' + KB.faq.indexOf(f);
+      html = f.tag === 'site' ? fmt(f.a) + '<div class="ba-src"><span class="ba-site">🏠 教程站小贴士</span></div>' : bodyWithSrc(f.a, f.d);
+    } else if (res.kind === 'compose') {
+      ref = 'compose';
+      html = fmt(res.compose.text);
+      if (res.compose.near && res.compose.near.length) html += chips(res.compose.near, '相近的玩法我写过方案：');
+    } else if (res.kind === 'chunk') {
+      var c = res.chunk, D = KB.docs[c.d]; ref = 'ch:' + KB.chunks.indexOf(c);
+      var cc = cleanChunk(c.t), first = [], rest = [], len = 0;
+      cc.lines.forEach(function (l) { if (len < 420 || first.length < 4) { first.push(l); len += l.length; } else rest.push(l); });
+      html = '<div class="ba-from">教程里是这么讲的 · <b>' + esc(c.p ? c.p.split(' › ').pop() : D.t) + '</b></div>' + fmt(first.join('\n'));
+      if (rest.length) html += '<div class="ba-more-txt">' + fmt(rest.join('\n')) + '</div><button type="button" class="ba-expbtn" data-act="exp">展开全部 ▾</button>';
+      if (cc.shots) html += '<div class="ba-shots">原文这里配了 ' + cc.shots + ' 张截图，点下面打开看更直观。</div>';
+      var top = res.r.ch[0] ? res.r.ch[0].s : 0, others = [];
+      res.r.ch.forEach(function (x) { var d = KB.chunks[x.i].d; if (d !== c.d && others.indexOf(d) < 0 && x.cov >= 0.75 && x.s >= top * 0.75) others.push(d); });
+      others = others.slice(0, 1);
+      html += srcRow([c.d].concat(others));
+    } else {
+      ref = 'none';
+      html = '<p>嗯…这个我在教程里没找到确切的说法 (｡•́︿•̀｡)</p>';
+      var ds = res.docs.slice(0, 3).map(function (d) { return KB.docs.indexOf(d); });
+      if (ds.length) html += '<p>可能跟这几篇有关，你可以翻翻看：</p>' + srcRow(ds, '看看');
+      else if (res.site.length) html += '<p>这几篇教程标题跟你问的有点像：</p><div class="ba-src">' + res.site.slice(0, 3).map(siteLink).join('') + '</div>';
+      html += '<p style="margin-top:8px">换个说法再问问？带上功能名会更好找，比如「变量」「跳转条件」「衣橱」「自定义UI」。</p>';
+    }
+    var more = res.kind === 'compose' && res.compose.near && res.compose.near.length ? [] : dedupe(res.more.map(function (f) { return f.q; }), res.kind === 'faq' ? res.faq.q : q).slice(0, 3);
+    html += chips(more, res.kind === 'none' ? '或者你想问的是：' : '你可能还想问：');
+    html += fbRow(id);
+    recs[id] = { q: q, kind: res.kind, ref: ref, mode: 'kb' };
+    return html;
+  }
+
+  // ---------- 回答（AI） ----------
+  function answerAI(q, res, id, bub) {
+    var acc = '', ctx = [], done = false;
+    var payload = JSON.stringify({ q: q, hist: hist.slice(-6) });
+    return fetchT(ai.base + '/api/bear/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }, 60000).then(function (r) {
+      if (!r.ok || !r.body) throw new Error('http ' + r.status);
+      var rd = r.body.getReader(), dec = new TextDecoder(), buf = '';
+      bub.classList.add('ba-cursor');
+      function show() {
+        var vis = acc.replace(/\n?【出处】[^\n]*$/, '').replace(/\n?【出处[^\n]*$/, '').replace(/【$/, '');
+        bub.innerHTML = fmt(vis); bub.classList.add('ba-cursor'); scroll();
+      }
+      function pump() {
+        return rd.read().then(function (x) {
+          if (x.done) return;
+          buf += dec.decode(x.value, { stream: true });
+          var i;
+          while ((i = buf.indexOf('\n\n')) >= 0) {
+            var ev = buf.slice(0, i); buf = buf.slice(i + 2);
+            var line = ev.split('\n').filter(function (l) { return l.indexOf('data:') === 0; }).map(function (l) { return l.slice(5).trim(); }).join('');
+            if (!line) continue;
+            var j; try { j = JSON.parse(line); } catch (e) { continue; }
+            if (j.stage === 'pick' && !acc) bub.innerHTML = '<span class="ba-dots"><i></i><i></i><i></i>&nbsp;想想该翻哪几篇教程…</span>';
+            if (j.stage === 'read' && !acc && j.docs) bub.innerHTML = '<div class="ba-reading"><span class="ba-dots"><i></i><i></i><i></i>&nbsp;正在看</span>' + j.docs.map(function (d) { return KB.docs[d] ? '<span class="ba-rd">《' + esc(KB.docs[d].t) + '》</span>' : ''; }).join('') + '</div>';
+            if (j.ctx) ctx = j.ctx;
+            if (j.d) { acc += j.d; show(); }
+            if (j.err) throw new Error(j.err);
+            if (j.done) done = true;
+          }
+          return pump();
+        });
+      }
+      return pump();
+    }).then(function () {
+      bub.classList.remove('ba-cursor');
+      if (!acc.trim()) throw new Error('empty');
+      var m = /【出处】\s*([^\n]*)$/.exec(acc.trim());
+      var used = m ? (m[1].match(/\d+/g) || []).map(Number) : [];
+      var text = acc.replace(/\n?【出处】[^\n]*$/, '').trim();
+      var ds = [];
+      used.forEach(function (n) { var it = ctx[n - 1]; if (it) (it.d || []).forEach(function (d) { if (ds.indexOf(d) < 0) ds.push(d); }); });
+      var site = used.some(function (n) { return ctx[n - 1] && ctx[n - 1].site; });
+      var more = dedupe(res.more.map(function (f) { return f.q; }), q).slice(0, 3);
+      var bodyHtml = fmt(text), linked = {};
+      bodyHtml.replace(/data-t="([^"]+)"/g, function (m0, t) { linked[unesc(t)] = 1; return m0; });
+      ds = ds.filter(function (d) { return KB.docs[d] && !linked[KB.docs[d].t]; });
+      bub.innerHTML = bodyHtml + (ds.length ? srcRow(ds.slice(0, 4), Object.keys(linked).length ? '也参考了' : '出处') : site ? '<div class="ba-src"><span class="ba-site">🏠 教程站小贴士</span></div>' : '') + chips(more, '你可能还想问：') + fbRow(id);
+      recs[id] = { q: q, kind: 'ai', ref: used.join(','), mode: 'ai' };
+      hist.push({ r: 'user', t: q }); hist.push({ r: 'assistant', t: text.slice(0, 600) });
+      scroll();
+      return text;
+    });
+  }
+
+  // ---------- 提问 ----------
+  function ask(q) {
+    q = String(q || '').trim().slice(0, 300);
+    if (!q || busy) return;
+    addMsg('me', esc(q));
+    input.value = ''; autosize();
+    for (var t = 0; t < TALK.length; t++) if (TALK[t][0].test(q)) { addMsg('bear', '<p>' + esc(TALK[t][1]()) + '</p>'); return; }
+    busy = true; send.disabled = true;
+    var id = ++seq;
+    var bub = addMsg('bear', '<span class="ba-dots"><i></i><i></i><i></i>&nbsp;翻教程中…</span>');
+    bearThink(true);
+    var t0 = Date.now();
+    ensure().then(function () {
+      var res = window.BearEngine.ask(q, { prev: lastQ });
+      var useAI = ai.on;
+      var go = useAI ? answerAI(q, res, id, bub).catch(function (e) {
+        bub.innerHTML = answerOffline(q, res, id) + '<div class="ba-note" style="text-align:left">（网络有点慢，先用教程原文回答你）</div>';
+        ai.on = false; setMode(); setTimeout(checkAI, 30000);
+      }) : new Promise(function (r) { setTimeout(r, Math.max(0, 450 - (Date.now() - t0))); }).then(function () { bub.innerHTML = answerOffline(q, res, id); });
+      return go.then(function () {
+        if (!useAI) { hist.push({ r: 'user', t: q }); hist.push({ r: 'assistant', t: res.kind === 'faq' ? res.faq.a.slice(0, 600) : res.kind === 'compose' ? res.compose.text.slice(0, 600) : res.kind === 'chunk' ? res.chunk.t.slice(0, 400) : '' }); }
+        lastQ = res.kind === 'none' && lastQ ? lastQ : q;
+        var r = recs[id] || { q: q, kind: res.kind };
+        log({ t: Date.now(), q: q, kind: r.kind, ref: r.ref, mode: r.mode });
+        if (r.kind === 'none') { if (window.petSay) window.petSay('呜…教程里没找到这个', 2400); }
+        else if (window.petHappy) window.petHappy(null, 3);
+      });
+    }).catch(function () {
+      bub.innerHTML = '<p>哎呀，我的笔记本没打开（知识库没加载出来）。刷新一下页面再试试？</p>';
+    }).then(function () {
+      busy = false; send.disabled = false; bearThink(false); scroll();
+      if (document.activeElement !== input && window.innerWidth > 760) input.focus();
+    });
+  }
+
+  // ---------- 打开 / 关闭 ----------
+  function open(q) {
+    document.body.classList.add('ba-open');
+    paintFaces(); greet();
+    ensure().catch(function () {});
+    if (!ai.checked) checkAI();
+    setTimeout(bearNear, 260);
+    if (q) ask(q); else setTimeout(function () { input.focus(); }, 280);
+    try { localStorage.setItem('bear_ask_seen', '1'); } catch (e) {}
+    var nb = entry && entry.querySelector('.ba-new'); if (nb) nb.remove();
+  }
+  function close() { document.body.classList.remove('ba-open'); bearThink(false); }
+  function toggle() { document.body.classList.contains('ba-open') ? close() : open(); }
+
+  function autosize() { input.style.height = 'auto'; input.style.height = Math.min(120, input.scrollHeight) + 'px'; }
+
+  // ---------- 事件 ----------
+  form.addEventListener('submit', function (e) { e.preventDefault(); ask(input.value); });
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(input.value); } });
+  input.addEventListener('input', autosize);
+  $('baClose').addEventListener('click', close);
+  $('baNew').addEventListener('click', function () { body.innerHTML = ''; hist = []; lastQ = ''; greeted = false; greet(); input.focus(); });
+  if (entry) entry.addEventListener('click', toggle);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.body.classList.contains('ba-open')) close(); });
+  body.addEventListener('click', function (e) {
+    var c = e.target.closest('.ba-chip');
+    if (c) {
+      if (c.dataset.act === 'more') { var hot = HOT.slice().sort(function () { return Math.random() - .5; }).slice(0, 5); addMsg('bear', chips(hot, '再换几个：') + '<div class="ba-chips"><button type="button" class="ba-chip ghost" data-act="more">换一批</button></div>'); return; }
+      if (c.dataset.q) ask(c.dataset.q);
+      return;
+    }
+    var x = e.target.closest('.ba-expbtn'); if (x) { x.closest('.ba-bub').classList.add('ba-exp'); return; }
+    var a = e.target.closest('a.ba-doc, a.ba-il');
+    if (a && a.dataset.cat && typeof window.markAsCompleted === 'function') { try { window.markAsCompleted(a.dataset.cat, +a.dataset.id); } catch (err) {} return; }
+    var b = e.target.closest('.ba-fb button');
+    if (b) {
+      var row = b.parentNode, id = +row.dataset.id, r = recs[id] || {};
+      if (row.classList.contains('done')) return;
+      b.classList.add('on'); row.classList.add('done');
+      log({ t: Date.now(), q: r.q, kind: r.kind, ref: r.ref, mode: r.mode, fb: b.dataset.fb });
+      if (b.dataset.fb === 'up') { if (window.petHappy) window.petHappy('耶！帮上忙啦 ♡', 4); }
+      else {
+        var res = window.BearEngine.ask(r.q || '', {});
+        var ds = res.r.ch.slice(0, 6).map(function (x) { return KB.chunks[x.i].d; }).filter(function (d, i, arr) { return arr.indexOf(d) === i; }).slice(0, 4);
+        var qs = res.r.faq.slice(0, 6).map(function (x) { return KB.faq[x.i].q; }).filter(function (q) { return q !== (res.faq && res.faq.q); }).slice(0, 3);
+        addMsg('bear', '<p>抱歉没答好 (｡•́︿•̀｡) 我记下来了，会转告整理教程的同学。</p>' + (ds.length ? '<p>你可以直接看看这几篇：</p>' + srcRow(ds, '看看') : '') + chips(qs, '也许是这几个问题？'));
+      }
+    }
+  });
+  if (window.MutationObserver && $('petSummon')) new MutationObserver(paintFaces).observe($('petSummon'), { childList: true, subtree: true });
+
+  // 小熊菜单里的「问我问题」
+  var menu = $('bearMenu');
+  if (menu) menu.addEventListener('click', function (e) { var b = e.target.closest('[data-act="ask"]'); if (b) { e.stopPropagation(); if (menu.parentNode) menu.parentNode.classList.remove('menu-open'); open(); } }, true);
+
+  // 搜索结果顶部：让点点熊直接回答
+  (function hookSearch() {
+    var orig = window.performSearch;
+    if (typeof orig !== 'function') return;
+    window.performSearch = function () {
+      var ret = orig.apply(this, arguments);
+      try {
+        var kw = (($('searchInput') || {}).value || '').trim(), list = $('directoryList');
+        if (kw.length >= 2 && list) {
+          var card = document.createElement('div');
+          card.className = 'ba-scard';
+          card.innerHTML = '<span class="ba-ef">' + face() + '</span><span class="ba-sct"><b>想要直接的答案？</b><span>点点熊读过所有教程，可以直接回答「' + esc(kw) + '」</span></span><button type="button" class="ba-scb">问点点熊</button>';
+          card.addEventListener('click', function () { open(kw); });
+          list.insertBefore(card, list.firstChild);
+        }
+      } catch (e) {}
+      return ret;
+    };
+  })();
+
+  // 第一次见面提一句
+  setTimeout(function () {
+    paintFaces();
+    var seen = false; try { seen = !!localStorage.getItem('bear_ask_seen'); } catch (e) {}
+    if (!seen && window.petSay) window.petSay('我学会新技能啦！编辑器不会的<br>点顶上「问点点熊」直接问我 ✦', 5200);
+  }, 4200);
+  // 空闲时预先加载
+  (window.requestIdleCallback || function (f) { setTimeout(f, 2500); })(function () { ensure().catch(function () {}); });
+
+  window.BearAsk = { open: open, close: close, ask: function (q) { open(q); } };
+})();
+
+</script>
+<!--/BEAR-ASSIST-->
 </body>
 </html>
