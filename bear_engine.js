@@ -272,7 +272,7 @@
     var best = sc[ids[0]];
     ids = ids.filter(function (d) { return sc[d] >= best * 0.4; }).slice(0, 6);
     var video = ids.filter(function (d) { return /^【视频】/.test(DOCS[d].t); }).slice(0, 1);
-    var steps = ids.filter(function (d) { return !/^【视频】/.test(DOCS[d].t); }).slice(0, 5).sort(function (a, b) { return DOCS[a]._ord - DOCS[b]._ord; });
+    var steps = ids.filter(function (d) { return !/^【视频】/.test(DOCS[d].t) && !DOCS[d].nolink; }).slice(0, 5).sort(function (a, b) { return DOCS[a]._ord - DOCS[b]._ord; });
     if (steps.length < 2) return null;
     var lines = ['这个玩法教程里没有专门讲，下面几篇跟它最相关，可以先看看：'];
     steps.forEach(function (d) { lines.push('· 《' + DOCS[d].t + '》' + (DOCS[d].s ? '：' + lead(DOCS[d].s) + '。' : '')); });
@@ -389,7 +389,7 @@
     out.chunks = r.ch.filter(function (x) { return x.cov >= 0.3; }).slice(0, 4).map(function (x) { return CH[x.i]; });
     out.docs = [];
     var seen = {};
-    r.ch.slice(0, 8).forEach(function (x) { var d = CH[x.i].d; if (!seen[d] && x.cov >= 0.3) { seen[d] = 1; out.docs.push(DOCS[d]); } });
+    r.ch.slice(0, 8).forEach(function (x) { var d = CH[x.i].d; if (!seen[d] && x.cov >= 0.3 && !DOCS[d].nolink) { seen[d] = 1; out.docs.push(DOCS[d]); } });
     out.site = r.site.filter(function (x) { return x.cov >= 0.5 && /^https?:/.test(SITE[x.i].u || ''); }).map(function (x) { return SITE[x.i]; });
     if (!key.length) { out.docs = []; out.more = []; out.chunks = []; }
     if (broadQ && out.kind === 'none') {   // 泛泛一问没答上：别乱推教程，给几条入门总览让作者点
@@ -431,7 +431,7 @@
   }
   // 全部教程目录（给模型看）
   function mapText() {
-    var lines = DOCS.map(function (D, i) { return '[' + i + '] 《' + D.t + '》' + (D.s ? '：' + D.s : '') + (D.o ? '（小节：' + D.o + '）' : ''); });
+    var lines = DOCS.map(function (D, i) { return D.nolink ? '[' + i + '] （内部参考资料：' + (D.s || D.t) + '。内容可以用来回答，但不是教程站上的教程：回答里不要提它的名字，也不要用《》引用它）' : '[' + i + '] 《' + D.t + '》' + (D.s ? '：' + D.s : '') + (D.o ? '（小节：' + D.o + '）' : ''); });
     SITE.forEach(function (st) { if (/^https?:/.test(st.u || '') && !DOCS.some(function (D) { return D.t === st.t; })) lines.push('[-] 《' + st.t + '》（只有标题，没收录正文，只能推荐去看）'); });
     return lines.join('\n');
   }
