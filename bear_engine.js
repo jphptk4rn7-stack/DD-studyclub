@@ -337,7 +337,7 @@
       if (tcMax > 0) x.f1 *= 0.76 + 0.24 * (x.tc / tcMax);   // 别的问答盖住了用户说的功能词，这条没盖住 → 往后排
       if ((qv2 && F.ver === '1.0') || (qv1 && F.ver === '2.0')) x.f1 *= 0.86;
       if (qv1 && F.ver === '1.0') x.f1 *= 1.08;   // 明说老版/1.0，优先给 1.0 的做法
-      if (F.neg) { if (!F._negRe) F._negRe = new RegExp(F.neg); if (F._negRe.test(qs)) x.f1 *= 0.75; }      // 问题里有和这条相反的意思（如问「总分总」却是「总分」那条）
+      if (F.neg) { if (!F._negRe) F._negRe = new RegExp(F.neg); if (F._negRe.test(qs)) x.f1 *= 0.6; }      // 问题里有和这条相反的意思（如问「总分总」却是「总分」那条）
       if (F.need) { if (!F._needRe) F._needRe = new RegExp(F.need); if (!F._needRe.test(qs)) x.f1 *= 0.85; }  // 这条只适合问题里带某些词时（如明说 1.0）   // 问的是 2.0 就少拿 1.0 的做法
       if (planQ && F.tag === 'plan') x.f1 *= 1.08;
       var fi = intent(F.q);
@@ -377,6 +377,9 @@
     var planOk = fb && planQ && FAQ[fb.i].tag === 'plan' && fb.rev >= 0.85 && fb.f1 >= 0.5 && fb.sem >= 0.65;
     if (fb && (fb.f1 >= 0.7 || (fb.f1 >= 0.62 && gap >= 0.08 && fb.rev >= 0.85) || agree || planOk || soleOk || clearOk || whyOk) && !(chunkStrong && fb.f1 < 0.84)) out.kind = 'faq';
     else if (c0 && c0.cov >= 0.5 && cs >= 3) out.kind = 'chunk';
+    // 向量不够像、和第二名分不开、词面也弱：不硬答
+    var weak = out.kind === 'faq' && !planOk && !whyOk && fb.sem < 0.78 && gap < 0.04 && fb.f1 < 0.7;
+    if (weak) out.kind = (c0 && c0.cov >= 0.5 && cs >= 3) ? 'chunk' : 'none';
     var f0 = fb;
     if (out.kind === 'faq') {
       out.faq = FAQ[f0.i]; out.score = f0;
@@ -391,6 +394,7 @@
     }
     // 相关问题（别重复主答案）
     out.more = r.faq.filter(function (x) { return x.cov >= 0.35 && x.rev >= 0.3 && !(out.kind === 'faq' && x === f0) && (planQ || FAQ[x.i].tag !== 'plan'); }).slice(0, 3).map(function (x) { return FAQ[x.i]; });
+    if (weak) out.more = srt.filter(function (x) { return x.f1 >= 0.45 && (planQ || FAQ[x.i].tag !== 'plan'); }).slice(0, 3).map(function (x) { return FAQ[x.i]; });
     // 相关小节
     out.chunks = r.ch.filter(function (x) { return x.cov >= 0.3; }).slice(0, 4).map(function (x) { return CH[x.i]; });
     out.docs = [];

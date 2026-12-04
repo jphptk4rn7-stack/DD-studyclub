@@ -2623,6 +2623,8 @@
 
 
 
+
+
 <!--BA-ENTRY--><button type="button" class="ba-entry" id="baEntry" style="display:none" title="编辑器哪里不会，直接问点点熊"><span class="ba-q">?</span><span class="ba-tx"><b class="ba-et">问点点熊</b><small>编辑器不会就问我</small></span><span class="ba-new">新</span></button><!--/BA-ENTRY-->
 
 <div id="bearHome"></div>
@@ -3465,7 +3467,6 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
 .ba-fb.done button:not(.on){display:none}
 .ba-fbn{margin-top:6px;font-size:11.5px;line-height:1.5;color:#a79fca}
 .ba-unsure{margin-top:10px;padding:7px 10px;border-radius:10px;background:#fff7ed;border:1px dashed #fdba74;color:#9a5a1e;font-size:12.5px;line-height:1.55}
-.ba-vhead{margin-bottom:6px;font-size:12.5px;font-weight:600;color:#7a56d6}
 .ba-vnote{margin-top:8px;padding:6px 10px;border-radius:10px;background:#f0f7ff;border:1px solid #d6e8ff;color:#3b6aa8;font-size:12.5px;line-height:1.55}
 .ba-dots{display:inline-flex;gap:4px;align-items:center;color:#8a82b3;font-size:13px}
 .ba-dots i{width:6px;height:6px;border-radius:50%;background:#c4b5fd;animation:baDot 1s infinite ease-in-out}
@@ -3532,7 +3533,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
 /* ===== 点点熊小助手：问答面板 ===== */
 (function () {
   'use strict';
-  var VER = '202612040912';
+  var VER = '202612041500';
   var $ = function (id) { return document.getElementById(id); };
   var KB = null, ready = null, busy = false, lastQ = '', hist = [], greeted = false;
   var ai = { on: false, base: null, checked: false };
@@ -3770,8 +3771,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
       var f = res.faq; ref = 'faq:' + KB.faq.indexOf(f);
       var fa = f.a;
       if (TAIL_RE.test(fa)) { fa = fa.replace(TAIL_RE, ''); tailUnsure = true; }   // 问答里自带「问问责编」那句，统一换成提示框
-      var vh = res.verHead ? '<div class="ba-vhead">' + (res.verHead === '2.0' ? '下面是编辑器 2.0 的做法' : '下面是编辑器 1.0 的做法') + '</div>' : '';
-      html = vh + (f.tag === 'site' ? fmt(fa) + '<div class="ba-src"><span class="ba-site">🏠 教程站小贴士</span></div>' : bodyWithSrc(fa, f.d));
+      html = f.tag === 'site' ? fmt(fa) + '<div class="ba-src"><span class="ba-site">🏠 教程站小贴士</span></div>' : bodyWithSrc(fa, f.d);
       if (res.verNote === '1.0') html += '<div class="ba-vnote">这是编辑器 1.0 的做法；2.0 在自由文本区按格式写，可以看《编辑器2.0 入门》里的写法。</div>'.replace(/《([^《》]+)》/, function (m0, t) { return titleLink(m0, t); });
     } else if (res.kind === 'compose') {
       ref = 'compose';
