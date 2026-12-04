@@ -21,7 +21,7 @@
   }
 
   function init(kb) {
-    KB = kb; FAQ = kb.faq || []; CH = kb.chunks || []; DOCS = kb.docs || []; SITE = kb.site || [];
+    KB = kb; FAQ = kb.faq || []; CH = kb.chunks || []; DOCS = kb.docs || []; SITE = kb.site || []; TOPICS = null;
     SYN = {};
     Object.keys(kb.syn || {}).forEach(function (k) { SYN[nz(k)] = kb.syn[k].map(nz); });
     DICT = new Set();
@@ -228,7 +228,7 @@
   }
   // 泛词：只说了「编辑器怎么用」「新手从哪开始」这种，没说具体功能
   var BROAD = /^(编辑器|编辑器2\.0|编辑器1\.0|2\.0|1\.0|新版编辑器|新编辑器|老编辑器|旧版编辑器|新版|旧版|老版|纯净版|纯净版编辑器|clean|clean编辑器|点点|点点穿书|点点编辑器|作品|书|书籍|作者|新手|新手必看|小白|教程|入门|上手|基础|功能|写作|创作|写书|做书|互动小说|小说|第一本|第一本书|第一步|从哪开始|从哪开始学|开始|学习|流程|步骤|区别|编辑|读者|玩家|剧情|写剧情)$/;
-  var V2RE = /2\.0|二点零|纯净版|clean|自由文本|格式转换/i, V1RE = /1\.0|一点零|老编辑器|旧版|老版|旧编辑器/;
+  var V2RE = /2\.0|二点零|纯净版|clean|自由文本|格式转换/i, V1RE = /1\.0|一点零|老编辑器|旧版|老版|旧编辑器|旧的那个|没升级|v1/i;
   // 一条问答和用户问题有多像：正向（用户的词在问答的问题+标签里）× 反向（问答的问题/某个标签被用户问到）
   function faqMatch(f, qs, qus) {
     prepFaq(f);
@@ -244,7 +244,7 @@
   // 问法：how 怎么做/在哪，what 是什么/区别，why 为什么/不生效
   function intent(q) {
     q = nz(q);
-    if (/为什么|为啥|怎么不|怎么没|不生效|没反应|不显示|不出来|报错|失败|不了|没用|不对|错误|异常|消失|没变化|不见了|无效|停不下来|关不掉|删不掉|卖不动|卖不出|没人买|一直转|转圈|卡住|卡死|是空的|不更新|没更新|还是旧|还是0|断了/.test(q)) return 'why';
+    if (/为什么|为啥|怎么不|怎么没|不生效|没反应|不显示|不出来|报错|失败|不了|没用|不对|错误|异常|消失|没变化|不见了|无效|停不下来|关不掉|删不掉|卖不动|卖不出|没人买|一直转|转圈|卡住|卡死|是空的|不更新|没更新|还是旧|还是0|断了|没声音|没有声音|不响|没声|听不到|看不到|没出来|不出现|没显示|没效果/.test(q)) return 'why';
     if (/是什么|啥是|什么是|什么意思|啥意思|区别|不同|作用|干嘛|干什么|有什么用|有啥用|是啥|能做什么|适合|什么场景|哪些场景|用在哪|用途|好处/.test(q)) return 'what';
     if (/怎么|如何|怎样|咋|在哪|哪里|入口|步骤|方法|能不能|可以|能否|想要|要/.test(q)) return 'how';
     return '';
@@ -335,7 +335,10 @@
       if (!broadQ && F.bq && !(x.tc >= 0.99)) x.f1 *= 0.85;               // 问的是具体功能，别拿总览来答
       if (qs.length <= 5 && !it && F.q.length > 10) x.f1 *= 1 - Math.min(0.1, 0.006 * (F.q.length - 10));   // 只打了个词：先给讲这个功能本身的，别给细枝末节
       if (tcMax > 0) x.f1 *= 0.76 + 0.24 * (x.tc / tcMax);   // 别的问答盖住了用户说的功能词，这条没盖住 → 往后排
-      if ((qv2 && F.ver === '1.0') || (qv1 && F.ver === '2.0')) x.f1 *= 0.86;   // 问的是 2.0 就少拿 1.0 的做法
+      if ((qv2 && F.ver === '1.0') || (qv1 && F.ver === '2.0')) x.f1 *= 0.86;
+      if (qv1 && F.ver === '1.0') x.f1 *= 1.08;   // 明说老版/1.0，优先给 1.0 的做法
+      if (F.neg) { if (!F._negRe) F._negRe = new RegExp(F.neg); if (F._negRe.test(qs)) x.f1 *= 0.75; }      // 问题里有和这条相反的意思（如问「总分总」却是「总分」那条）
+      if (F.need) { if (!F._needRe) F._needRe = new RegExp(F.need); if (!F._needRe.test(qs)) x.f1 *= 0.85; }  // 这条只适合问题里带某些词时（如明说 1.0）   // 问的是 2.0 就少拿 1.0 的做法
       if (planQ && F.tag === 'plan') x.f1 *= 1.08;
       var fi = intent(F.q);
       if (it && fi && it !== fi) x.f1 *= (it === 'what' && fi === 'how') ? 0.9 : (it === 'why' && fi === 'how') ? 0.9 : (it === 'how' && fi === 'what') ? 0.84 : 0.78;
@@ -369,8 +372,10 @@
     }
     // 方案题：现成方案的问题整句都被问到了（rev 高），意思也沾边，就给这份方案（标「拿不准」）
     var soleOk = fb && fb.fwd >= 0.95 && gap >= 0.3 && fb.f1 >= 0.55;   // 问题里的词它全有、别的都差得远
+    var clearOk = fb && fb.f1 >= 0.6 && gap >= 0.2 && fb.fwd >= 0.8;     // 用户的词基本都被它盖住，而且明显领先第二名
+    var whyOk = fb && it === 'why' && intent(FAQ[fb.i].q) === 'why' && fb.fwd >= 0.95 && fb.f1 >= 0.6;   // 排错题：问题词全被一条排错问答盖住
     var planOk = fb && planQ && FAQ[fb.i].tag === 'plan' && fb.rev >= 0.85 && fb.f1 >= 0.5 && fb.sem >= 0.65;
-    if (fb && (fb.f1 >= 0.7 || (fb.f1 >= 0.62 && gap >= 0.08 && fb.rev >= 0.85) || agree || planOk || soleOk) && !(chunkStrong && fb.f1 < 0.84)) out.kind = 'faq';
+    if (fb && (fb.f1 >= 0.7 || (fb.f1 >= 0.62 && gap >= 0.08 && fb.rev >= 0.85) || agree || planOk || soleOk || clearOk || whyOk) && !(chunkStrong && fb.f1 < 0.84)) out.kind = 'faq';
     else if (c0 && c0.cov >= 0.5 && cs >= 3) out.kind = 'chunk';
     var f0 = fb;
     if (out.kind === 'faq') {
@@ -398,7 +403,30 @@
       FAQ.forEach(function (f) { if (f.bq && f.g === 'm_overview' && ov.indexOf(f) < 0) ov.push(f); });
       out.more = ov.slice(0, 4);
     }
+    // 话题兜底：问的明显是某类事（比如分线/分支），但没对上具体问答 → 给这一类的总入口，再列这一类里最接近的几条让作者点
+    if (out.kind !== 'faq' && !offTopic) {
+      var tp = topicOf(qs);
+      if (tp) {
+        out.kind = 'faq'; out.faq = tp.hub; out.chunk = null; out.compose = null; out.topic = tp.id; out.unsure = false;
+        var fam = srt.filter(function (x) { return tp.fam.indexOf(FAQ[x.i]) >= 0 && FAQ[x.i] !== tp.hub; }).slice(0, 3).map(function (x) { return FAQ[x.i]; });
+        out.more = fam.length ? fam : tp.fam.filter(function (f) { return f !== tp.hub; }).slice(0, 3);
+      }
+    }
     return out;
+  }
+  // 话题表（pack.js 打进 kb.topics）：{ id, re: 正则字符串, hub: 总入口问题, fam: [同类问题] }
+  var TOPICS = null;
+  function topicOf(qs) {
+    if (TOPICS === null) {
+      TOPICS = [];
+      (KB.topics || []).forEach(function (t) {
+        var hub = FAQ.filter(function (f) { return f.q === t.hub; })[0]; if (!hub) return;
+        var fam = FAQ.filter(function (f) { return (t.fam || []).indexOf(f.q) >= 0; });
+        TOPICS.push({ id: t.id, re: new RegExp(t.re), hub: hub, fam: [hub].concat(fam) });
+      });
+    }
+    for (var i = 0; i < TOPICS.length; i++) if (TOPICS[i].re.test(qs)) return TOPICS[i];
+    return null;
   }
 
   // 给模型用的资料包
