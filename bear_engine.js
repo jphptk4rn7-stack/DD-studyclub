@@ -381,6 +381,7 @@
     if (out.kind === 'faq') {
       out.faq = FAQ[f0.i]; out.score = f0;
       out.unsure = f0.f1 < 0.7;                                     // 靠「同篇互证/领先很多」勉强选中的，提示可能不是想问的
+      if (!qv1 && !qv2 && out.faq.ver && !/^[^\n]{0,40}(1\.0|2\.0|一点零|二点零)/.test(out.faq.a)) out.verHead = out.faq.ver;   // 没说版本、回答开头也没提：先标明是哪个版本的做法
       if (qv2 && out.faq.ver === '1.0') out.verNote = '1.0';        // 问 2.0 却只有 1.0 的做法
     }
     if (out.kind === 'chunk') { out.chunk = CH[c0.i]; out.score = c0; }
