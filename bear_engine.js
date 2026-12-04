@@ -380,6 +380,7 @@
     // 向量不够像、和第二名分不开、词面也弱：不硬答
     var weak = out.kind === 'faq' && !planOk && !whyOk && fb.sem < 0.78 && gap < 0.04 && fb.f1 < 0.7;
     if (weak) out.kind = (c0 && c0.cov >= 0.5 && cs >= 3) ? 'chunk' : 'none';
+    out.dbg = { agree: agree, weak: weak, gap: gap };
     var f0 = fb;
     if (out.kind === 'faq') {
       out.faq = FAQ[f0.i]; out.score = f0;
