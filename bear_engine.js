@@ -331,7 +331,7 @@
       var F = FAQ[x.i], m = faqMatch(F, qs, qus);
       x.rev = m.rev; x.fwd = m.fwd; x.f1 = m.f1;
       if (sem) { x.sem = sem[x.i]; var sv = Math.max(0, Math.min(1, (x.sem - 0.5) / 0.35)); if (qs.length <= 14 && x.rev < 0.65) sv *= 0.85; x.f1 = Math.max(x.f1 * 0.55 + sv * 0.45, sv * 0.92); }
-      if (broadQ && F._tp > 0) x.f1 *= 0.72;           // 泛问题别拿具体功能的问答来答
+      if (broadQ && F._tp > 0 && !(x.sem >= 0.9)) x.f1 *= 0.72;   // 意思几乎一样（向量 ≥0.9）就不当泛问题压分           // 泛问题别拿具体功能的问答来答
       if (!broadQ && F.bq && !(x.tc >= 0.99)) x.f1 *= 0.85;               // 问的是具体功能，别拿总览来答
       if (qs.length <= 5 && !it && F.q.length > 10) x.f1 *= 1 - Math.min(0.1, 0.006 * (F.q.length - 10));   // 只打了个词：先给讲这个功能本身的，别给细枝末节
       if (tcMax > 0) x.f1 *= 0.76 + 0.24 * (x.tc / tcMax);   // 别的问答盖住了用户说的功能词，这条没盖住 → 往后排
