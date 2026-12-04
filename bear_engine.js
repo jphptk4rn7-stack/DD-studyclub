@@ -44,7 +44,7 @@
 
   // 把问题拆成检索单元：词典词（含同义词扩展）+ 剩余部分的二字组/单字
   function units(q) {
-    var s = nz(q).replace(/(\d)\.(\d)/g, '$1\u0001$2').replace(/[`~!@#$%^&*()_+=\[\]{}|\\;:'",.<>\/?，。！？、；：“”‘’（）【】《》…—·\-]/g, ' ').replace(/\u0001/g, '.');   // 2.0 / 1.0 这种版本号别被拆开
+    var s = nz(q).replace(/([\u4e00-\u9fa5])[-－—~～]+(?=[\u4e00-\u9fa5])/g, '$1').replace(/(\d)\.(\d)/g, '$1\u0001$2').replace(/[`~!@#$%^&*()_+=\[\]{}|\\;:'",.<>\/?，。！？、；：“”‘’（）【】《》…—·\-]/g, ' ').replace(/\u0001/g, '.');   // 2.0 / 1.0 这种版本号别被拆开
     STOP_WORDS.forEach(function (w) { if (w.length >= 2) s = s.split(w).join(' '); });
     var out = [], rest = [], seen = {};
     var push = function (t, w, kind) { if (seen[t]) return; seen[t] = 1; var alts = [{ t: t, w: 1 }]; (SYN[t] || []).forEach(function (v) { if (!seen[v]) alts.push({ t: v, w: 0.75 }); }); out.push({ t: t, w: w, kind: kind, alts: alts }); };
