@@ -2626,6 +2626,8 @@
 
 
 
+
+
 <!--BA-ENTRY--><button type="button" class="ba-entry" id="baEntry" style="display:none" title="编辑器哪里不会，直接问点点熊"><span class="ba-q">?</span><span class="ba-tx"><b class="ba-et">问点点熊</b><small>编辑器不会就问我</small></span><span class="ba-new">新</span></button><!--/BA-ENTRY-->
 
 <div id="bearHome"></div>
@@ -3468,6 +3470,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
 .ba-fb.done button:not(.on){display:none}
 .ba-fbn{margin-top:6px;font-size:11.5px;line-height:1.5;color:#a79fca}
 .ba-unsure{margin-top:10px;padding:7px 10px;border-radius:10px;background:#fff7ed;border:1px dashed #fdba74;color:#9a5a1e;font-size:12.5px;line-height:1.55}
+.ba-vhead{margin-bottom:6px;font-size:12.5px;font-weight:600;color:#7a56d6}
 .ba-vnote{margin-top:8px;padding:6px 10px;border-radius:10px;background:#f0f7ff;border:1px solid #d6e8ff;color:#3b6aa8;font-size:12.5px;line-height:1.55}
 .ba-dots{display:inline-flex;gap:4px;align-items:center;color:#8a82b3;font-size:13px}
 .ba-dots i{width:6px;height:6px;border-radius:50%;background:#c4b5fd;animation:baDot 1s infinite ease-in-out}
@@ -3534,7 +3537,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
 /* ===== 点点熊小助手：问答面板 ===== */
 (function () {
   'use strict';
-  var VER = '202612041553';
+  var VER = '202612070244';
   var $ = function (id) { return document.getElementById(id); };
   var KB = null, ready = null, busy = false, lastQ = '', hist = [], greeted = false;
   var ai = { on: false, base: null, checked: false };
@@ -3737,7 +3740,10 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
 
   // ---------- 记录 ----------
   var LOGK = 'bear_ask_log';
+  var VID = (function () { try { var v = localStorage.getItem('bear_vid'); if (!v) { v = Math.random().toString(36).slice(2, 10); localStorage.setItem('bear_vid', v); } return v; } catch (e) { return ''; } })();
+  var SITE_T = location.protocol === 'file:' ? 'file' : /github\.io$/.test(location.hostname) ? 'pages' : 'lan';
   function log(rec) {
+    rec.vid = VID; rec.site = SITE_T; rec.kv = (window.BEAR_KB || {}).v || '';
     try { var a = JSON.parse(localStorage.getItem(LOGK) || '[]'); a.push(rec); if (a.length > 200) a = a.slice(-200); localStorage.setItem(LOGK, JSON.stringify(a)); } catch (e) {}
     if (ai.base !== null && ai.checked) fetchT(ai.base + '/api/bear/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rec) }, 3000).catch(function () {});
   }
@@ -3772,7 +3778,8 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
       var f = res.faq; ref = 'faq:' + KB.faq.indexOf(f);
       var fa = f.a;
       if (TAIL_RE.test(fa)) { fa = fa.replace(TAIL_RE, ''); tailUnsure = true; }   // 问答里自带「问问责编」那句，统一换成提示框
-      html = f.tag === 'site' ? fmt(fa) + '<div class="ba-src"><span class="ba-site">🏠 教程站小贴士</span></div>' : bodyWithSrc(fa, f.d);
+      var vh = res.verHead ? '<div class="ba-vhead">' + (res.verHead === '2.0' ? '下面是编辑器 2.0 的做法' : '下面是编辑器 1.0 的做法') + '</div>' : '';
+      html = vh + (f.tag === 'site' ? fmt(fa) + '<div class="ba-src"><span class="ba-site">🏠 教程站小贴士</span></div>' : bodyWithSrc(fa, f.d));
       if (res.verNote === '1.0') html += '<div class="ba-vnote">这是编辑器 1.0 的做法；2.0 在自由文本区按格式写，可以看《编辑器2.0 入门》里的写法。</div>'.replace(/《([^《》]+)》/, function (m0, t) { return titleLink(m0, t); });
     } else if (res.kind === 'compose') {
       ref = 'compose';
@@ -3802,7 +3809,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
     var more = res.kind === 'compose' && res.compose.near && res.compose.near.length ? [] : dedupe(res.more.map(function (f) { return f.q; }), res.kind === 'faq' ? res.faq.q : q).slice(0, res.broad ? 4 : 3);
     html += chips(more, res.broad ? '刚开始用编辑器的话，可以先看看这几个：' : res.kind === 'none' ? '或者你想问的是：' : '你可能还想问：');
     html += fbRow(id);
-    recs[id] = { q: q, kind: res.kind, ref: ref, mode: 'kb' };
+    recs[id] = { q: q, kind: res.kind, ref: ref, mode: 'kb', ans: res.kind === 'faq' ? res.faq.q : res.kind === 'chunk' ? '摘原文：' + KB.docs[res.chunk.d].t + (res.chunk.p ? ' › ' + res.chunk.p.split(' › ').pop() : '') : res.kind === 'compose' ? '列了相关教程' : '没找到' };
     return html;
   }
 
@@ -3856,7 +3863,8 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
       bodyHtml.replace(/data-t="([^"]+)"/g, function (m0, t) { linked[unesc(t)] = 1; return m0; });
       ds = ds.filter(function (d) { return KB.docs[d] && !linked[KB.docs[d].t]; });
       bub.innerHTML = bodyHtml + (ds.length ? srcRow(ds.slice(0, 4), Object.keys(linked).length ? '也参考了' : '出处') : site ? '<div class="ba-src"><span class="ba-site">🏠 教程站小贴士</span></div>' : '') + chips(more, '你可能还想问：') + fbRow(id);
-      recs[id] = { q: q, kind: 'ai', ref: used.join(','), mode: 'ai' };
+      var aiDocs = Object.keys(linked).concat(ds.filter(function (d) { return !KB.docs[d].nolink; }).map(function (d) { return KB.docs[d].t; }));
+      recs[id] = { q: q, kind: 'ai', ref: used.join(','), mode: 'ai', ans: aiDocs.length ? '参考：' + aiDocs.slice(0, 4).join('、') : '', txt: text.slice(0, 300) };
       hist.push({ r: 'user', t: q }); hist.push({ r: 'assistant', t: text.slice(0, 600) });
       scroll();
       return text;
@@ -3873,6 +3881,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
     busy = true; send.disabled = true;
     var id = ++seq;
     var bub = addMsg('bear', '<span class="ba-dots"><i></i><i></i><i></i>&nbsp;翻教程中…</span>');
+    if (!window.BEAR_KB) setTimeout(function () { if (!window.BEAR_KB && bub.querySelector('.ba-dots')) bub.innerHTML = '<span class="ba-dots"><i></i><i></i><i></i>&nbsp;第一次打开，正在下载教程资料，稍等一下…</span>'; }, 1500);
     bearThink(true);
     var t0 = Date.now();
     ensure().then(function () { return ai.on ? null : semVec(q); }).then(function (qv) {
@@ -3886,7 +3895,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
         if (!useAI) { hist.push({ r: 'user', t: q }); hist.push({ r: 'assistant', t: res.kind === 'faq' ? res.faq.a.slice(0, 600) : res.kind === 'compose' ? res.compose.text.slice(0, 600) : res.kind === 'chunk' ? res.chunk.t.slice(0, 400) : '' }); }
         lastQ = res.kind === 'none' && lastQ ? lastQ : q;
         var r = recs[id] || { q: q, kind: res.kind };
-        log({ t: Date.now(), q: q, kind: r.kind, ref: r.ref, mode: r.mode });
+        log({ t: Date.now(), q: q, kind: r.kind, ref: r.ref, mode: r.mode, ans: r.ans });
         if (r.kind === 'none') { if (window.petSay) window.petSay('呜…教程里没找到这个', 2400); }
         else if (window.petHappy) window.petHappy(null, 3);
       });
@@ -3954,7 +3963,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
       var row = b.parentNode, id = +row.dataset.id, r = recs[id] || {};
       if (row.classList.contains('done')) return;
       b.classList.add('on'); row.classList.add('done');
-      log({ t: Date.now(), q: r.q, kind: r.kind, ref: r.ref, mode: r.mode, fb: b.dataset.fb });
+      log({ t: Date.now(), q: r.q, kind: r.kind, ref: r.ref, mode: r.mode, fb: b.dataset.fb, ans: r.ans, at: r.txt });
       if (b.dataset.fb === 'up') { if (window.petHappy) window.petHappy('耶！帮上忙啦 ♡', 4); }
       else {
         var res = window.BearEngine.ask(r.q || '', {});
