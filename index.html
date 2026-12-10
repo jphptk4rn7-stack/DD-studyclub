@@ -1763,6 +1763,7 @@
                     { id: 27, title: '角色专属衣帽间4：不同形象 -> 不同剧情', link: 'https://huixuanjiasu.feishu.cn/wiki/ASkqw1RNQiSFackwhs1cSVYFnAh?from=from_copylink', difficulty: 'advanced', duration: '20分钟' },
                     { id: 28, title: '语句时序', link: 'https://huixuanjiasu.feishu.cn/docx/O5KddZc0ioOFawx77QHcqKt1nZe', difficulty: 'intermediate', duration: '15分钟' },
                     { id: 33, title: '语句事件生效时机：始终 / 显示时', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/timing/', note: '语句下挂的背景、音乐、音效、配音、视频事件，设成「始终」还是「显示时」', difficulty: 'intermediate', duration: '5分钟' },
+                    { id: 34, title: '临时映射：自由文本区下拉直接选到还没转换的内容', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/tempmap/', note: '2.0 自由文本区里刚写的段落、角色、变量，不用先转换，下拉里就能选', difficulty: 'intermediate', duration: '5分钟' },
                     { id: 29, title: '商城管理入门：从创建第一个商品开始', link: '#', note: '商城待优化', difficulty: 'intermediate', duration: '20分钟' },
                     { id: 30, title: '商品设置说明书', link: '#', note: '商城待优化', difficulty: 'intermediate', duration: '15分钟' },
                     { id: 31, title: '属性模块：关键变量一目了然', link: 'https://huixuanjiasu.feishu.cn/docx/XsvPdhAX0oyeCbxKb2xc0rtOn8b', difficulty: 'intermediate', duration: '12分钟' },
@@ -2598,6 +2599,8 @@
     </span>
     <span class="be-dot"></span>
 </button>
+
+
 
 
 
@@ -3547,7 +3550,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
 /* ===== 点点熊小助手：问答面板 ===== */
 (function () {
   'use strict';
-  var VER = '202612100225';
+  var VER = '202612101341';
   var $ = function (id) { return document.getElementById(id); };
   var KB = null, ready = null, busy = false, lastQ = '', hist = [], greeted = false;
   var ai = { on: false, base: null, checked: false };
