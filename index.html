@@ -2973,8 +2973,8 @@
                 return;
             }
             const r = Math.random();
-            if (r < 0.55) walkTo(Math.random() * maxX());
-            else if (r < 0.8) say(pickNew(idleLines.concat(timeLines(), timeLines())), 4200);
+            if (r < 0.4) walkTo(Math.random() * maxX());
+            else if (r < 0.87) say(pickNew(idleLines.concat(timeLines(), timeLines())), 4200);
             else {
                 pet.classList.add('waving');
                 setTimeout(() => pet.classList.remove('waving'), 1500);
