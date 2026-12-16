@@ -2641,6 +2641,8 @@
 
 
 
+
+
 <!--BA-ENTRY--><button type="button" class="ba-entry" id="baEntry" style="display:none" title="编辑器哪里不会，直接问点点熊"><span class="ba-q">?</span><span class="ba-tx"><b class="ba-et">问点点熊</b><small>编辑器不会就问我</small></span><span class="ba-new">新</span></button><!--/BA-ENTRY-->
 
 <div id="bearHome"></div>
@@ -3456,6 +3458,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
 .ba-tipl{margin:6px 0;padding:6px 10px;border-radius:10px;background:#f4fbf8;color:#2f6b58;font-size:13px}
 .ba-h{margin:8px 0 2px;font-weight:800;color:#5b3fc4;font-size:13px}
 .ba-quote{margin:6px 0;padding:6px 10px;border-radius:8px;background:#f8f6fd;color:#6b6394;font-size:13px}
+.ba-code{margin:8px 0;padding:10px 12px;border-radius:10px;background:#f6f3fd;border:1px solid #e6defa;color:#3f3566;font:13px/1.75 Consolas,'Microsoft YaHei',monospace;white-space:pre-wrap;word-break:break-all}
 .ba-row{display:flex;gap:6px;margin:3px 0;font-size:12.5px}.ba-row span{flex:1;padding:4px 7px;border-radius:7px;background:#f8f6fd;min-width:0}
 .ba-from{font-size:12px;color:#8a82b3;margin:0 0 6px;display:flex;align-items:center;gap:6px}
 .ba-from b{color:#6b4fd8;font-weight:700}
@@ -3550,7 +3553,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
 /* ===== 点点熊小助手：问答面板 ===== */
 (function () {
   'use strict';
-  var VER = '202612101341';
+  var VER = '202612160858';
   var $ = function (id) { return document.getElementById(id); };
   var KB = null, ready = null, busy = false, lastQ = '', hist = [], greeted = false;
   var ai = { on: false, base: null, checked: false };
@@ -3661,10 +3664,13 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
       .replace(/(https?:\/\/[^\s<>）)」，。]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
   }
   function fmt(text) {
-    var out = [], list = null;
+    var out = [], list = null, code = null;
     function close() { if (list) { out.push('</' + list + '>'); list = null; } }
+    function endCode() { if (code) { if (code.length) out.push('<pre class="ba-code">' + esc(code.join('\n')) + '</pre>'); code = null; } }
     String(text || '').replace(/\r/g, '').split('\n').forEach(function (raw) {
       var l = raw.trim(), m;
+      if (/^(\x60{3,}|~{3,})[\w-]*$/.test(l)) { if (code) endCode(); else { close(); code = []; } return; }
+      if (code) { code.push(raw.replace(/\s+$/, '')); return; }
       if (!l) { close(); return; }
       if ((m = /^(\d{1,2})[.、)]\s*(.+)$/.exec(l)) && !/^\d+[.]\d/.test(l)) {
         if (list !== 'ol') { close(); out.push('<ol' + (m[1] !== '1' ? ' start="' + m[1] + '"' : '') + '>'); list = 'ol'; }
@@ -3682,7 +3688,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
       if ((m = /^【([^】]{1,30})】$/.exec(l)) && !/^(章节末尾|全书结束|子剧情结束|本章末尾|停止音乐|停止音效|关闭背景视频|关闭所有UI|条件结束|首个段落|段落|选项|跳转|系统|计算|final)$/i.test(m[1])) { out.push('<div class="ba-h">' + esc(m[1]) + '</div>'); return; }   // 单独一行的编辑器标记（如【章节末尾】）是写法示例，不当小标题
       out.push('<p>' + inline(l) + '</p>');
     });
-    close();
+    close(); endCode();
     return out.join('');
   }
   function face() {
