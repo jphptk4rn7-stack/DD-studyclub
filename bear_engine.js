@@ -330,7 +330,7 @@
     r.faq.forEach(function (x) {
       var F = FAQ[x.i], m = faqMatch(F, qs, qus);
       x.rev = m.rev; x.fwd = m.fwd; x.f1 = m.f1;
-      if (sem) { x.sem = sem[x.i]; var sv = Math.max(0, Math.min(1, (x.sem - 0.5) / 0.35)); if (qs.length <= 14 && x.rev < 0.65) sv *= 0.85; x.f1 = Math.max(x.f1 * 0.55 + sv * 0.45, sv * 0.92); }
+      if (sem) { x.sem = sem[x.i]; var sv = Math.max(0, Math.min(1, (x.sem - 0.5) / 0.35)); if (qs.length <= 14 && x.rev < 0.65 && !(x.sem >= 0.97)) sv *= 0.85; x.f1 = Math.max(x.f1 * 0.55 + sv * 0.45, sv * 0.92); }   // 12-24：和某条问答挂的问法几乎一字不差（向量 ≥0.97）就直接认这条，别被句子短的问答按字面抢走
       if (broadQ && F._tp > 0 && !(x.sem >= 0.9)) x.f1 *= 0.72;   // 意思几乎一样（向量 ≥0.9）就不当泛问题压分           // 泛问题别拿具体功能的问答来答
       if (!broadQ && F.bq && !(x.tc >= 0.99)) x.f1 *= 0.85;               // 问的是具体功能，别拿总览来答
       if (qs.length <= 5 && !it && F.q.length > 10) x.f1 *= 1 - Math.min(0.1, 0.006 * (F.q.length - 10));   // 只打了个词：先给讲这个功能本身的，别给细枝末节
@@ -344,6 +344,7 @@
       if (it && fi && it !== fi) x.f1 *= (it === 'what' && fi === 'how') ? 0.9 : (it === 'why' && fi === 'how') ? 0.9 : (it === 'how' && fi === 'what') ? 0.84 : 0.78;
       if (isVideoFaq(F) && !wantVideo) x.f1 *= 0.8;
       if (F.tag === 'plan' && !planQ) x.f1 *= 0.85;
+      if (x.sem >= 0.97 && !(F._negRe && F._negRe.test(qs))) x.f1 = Math.max(x.f1, 1.1);   // 12-24：问法和这条挂的别问法几乎一字不差就认这条（放在所有扣分之后；明确相反意思的除外）
     });
     var srt = r.faq.slice().sort(function (a, b) { return (b.f1 - a.f1) || (b.s - a.s); });
     var fb = srt[0], gap = fb && srt[1] ? fb.f1 - srt[1].f1 : 1;
@@ -353,6 +354,8 @@
     // 摘原文：要命中具体主题词；泛问题不摘原文（容易摘到不相干的小节）
     var c0 = (broadQ || !tkey.length) ? null : r.ch.filter(function (x) { return keyHit(CH[x.i], ['_t', '_p', '_x'], tkey); })[0];
     var offTopic = sem && r.semTop < 0.8 && !key.some(function (u) { return (u.kind === 'dict' || u.kind === 'en') && !/^[0-9.]+$/.test(u.t); });
+    // 12-23：新教程里有叫「今天」的变量，闲聊问天气被摘了签到教程原文；这类闲聊直接不答
+    if (/天气|下雨了?吗|会下雨|吃饭了|吃了吗|几岁了/.test(q) && !/音效|背景|素材|特效|变量|选项|剧情|立绘|提示词|怎么[做加写画]/.test(q)) offTopic = true;
     if (offTopic) { fb = null; c0 = null; }
     if (fb && !keyHit(FAQ[fb.i], ['_q', '_k'], tkey.length ? tkey : key) && !(fb.sem >= 0.78)) fb = null;
     if (fb && broadQ && !(fb.sem >= 0.8 || (FAQ[fb.i].bq && fb.rev >= 0.6))) fb = null;   // 泛问题：要么意思很像，要么问答本身就是在问这个大问题
