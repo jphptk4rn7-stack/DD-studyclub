@@ -1873,6 +1873,9 @@
                     { id: 28, title: '语句时序', link: 'https://huixuanjiasu.feishu.cn/docx/O5KddZc0ioOFawx77QHcqKt1nZe', difficulty: 'intermediate', duration: '15分钟' },
                     { id: 33, title: '语句事件生效时机：始终 / 显示时', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/timing/', note: '语句下挂的背景、音乐、音效、配音、视频事件，设成「始终」还是「显示时」', difficulty: 'intermediate', duration: '5分钟' },
                     { id: 34, title: '临时映射：自由文本区下拉直接选到还没转换的内容', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/tempmap/', note: '2.0 自由文本区里刚写的段落、角色、变量，不用先转换，下拉里就能选', difficulty: 'intermediate', duration: '5分钟' },
+                    { id: 35, title: '卡数值选项：给选项设一道数值门槛，够了才能选', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/stat-gate/', note: '2.0 选项的显示条件：数值不够时带锁或者不出现，图文 + 视频', difficulty: 'intermediate', duration: '10分钟' },
+                    { id: 36, title: '条件支线：按读者之前的选择和数值，自动走到不同的支线', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/cond-branch/', note: '2.0 条件跳转：好感够了走一条、金币够了走一条、都不够走兜底，图文 + 视频', difficulty: 'intermediate', duration: '15分钟' },
+                    { id: 37, title: '跨章支线：用变量把上一章选的路线带到下一章', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/cross-chapter/', note: '2.0 跨章支线：上一章用变量记路线，下一章开头用条件跳转接上，图文 + 视频', difficulty: 'intermediate', duration: '15分钟' },
                     { id: 29, title: '商城管理入门：从创建第一个商品开始', link: '#', note: '商城待优化', difficulty: 'intermediate', duration: '20分钟' },
                     { id: 30, title: '商品设置说明书', link: '#', note: '商城待优化', difficulty: 'intermediate', duration: '15分钟' },
                     { id: 31, title: '属性模块：关键变量一目了然', link: 'https://huixuanjiasu.feishu.cn/docx/XsvPdhAX0oyeCbxKb2xc0rtOn8b', difficulty: 'intermediate', duration: '12分钟' },
@@ -1949,7 +1952,10 @@
                     { id: 15, title: '控火候：把一个数控制在范围里（以炼丹为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/alchemy/', note: '2.0 控火候：每一轮加火都有风险，炉温过高就炸，选项版和自定义UI版两种做法，图文 + 视频', difficulty: 'advanced', duration: '30分钟' },
                     { id: 16, title: '变量商城：让读者花作品里的货币买东西（以地府小卖部为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/var-shop/', note: '2.0 变量商城：花作品里的金币买东西，钱不够有提示，选项版和自定义UI版两种做法，图文 + 视频', difficulty: 'advanced', duration: '25分钟' },
                     { id: 17, title: '开局随机属性：开局随机生成一组数值（以入职测天赋为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/random-attr/', note: '2.0 开局随机属性：随机值出数、可以重测，选项版和自定义UI版两种做法，图文 + 视频', difficulty: 'intermediate', duration: '20分钟' },
-                    { id: 18, title: '开局自选天赋：开局选一项，影响后面的数值和路线（以入职选天赋为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/pick-talent/', note: '2.0 开局自选天赋：文字变量记下选择、加属性、按天赋分线，选项版和自定义UI版两种做法，图文 + 视频', difficulty: 'intermediate', duration: '20分钟' }
+                    { id: 18, title: '开局自选天赋：开局选一项，影响后面的数值和路线（以入职选天赋为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/pick-talent/', note: '2.0 开局自选天赋：文字变量记下选择、加属性、按天赋分线，选项版和自定义UI版两种做法，图文 + 视频', difficulty: 'intermediate', duration: '20分钟' },
+                    { id: 19, title: '强化装备：每点一次都赌一把成功率（以强化勾魂链为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/enhance/', note: '2.0 赌成功率：随机值判成败，成了升一级，不成白扔材料，选项版和自定义UI版两种做法，图文 + 视频', difficulty: 'advanced', duration: '25分钟' },
+                    { id: 20, title: '挂机收菜：离开多久就攒多少，回来一把收（以地府灵田种灵米为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/idle-harvest/', note: '2.0 挂机：用服务器时间算离开了多久，按时间给收成、带封顶，选项版和自定义UI版两种做法，图文 + 视频', difficulty: 'advanced', duration: '25分钟' },
+                    { id: 21, title: '悬浮组件：一直挂在屏幕上的小牌子，剧情照常走（以奈何桥发汤的业绩牌为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/float-widget/', note: '2.0 悬浮组件：用「打开UI」把牌子、按钮常驻在屏幕上，数字跟着变量变，用「关闭UI」收走，图文 + 视频', difficulty: 'intermediate', duration: '20分钟' }
                 ]
             },
             
@@ -1995,7 +2001,6 @@
                     { id: 1, title: '剧情向作品可加入玩法', link: 'https://huixuanjiasu.feishu.cn/docx/PJLTdLhOholToExZFmJcAKDfncd?from=from_copylink' , note: '待调整'},
                     { id: 2, title: '作品付费优化/修正经验分享', link: 'https://huixuanjiasu.feishu.cn/docx/Xl2ddk0muoFeG6x2ciZc0MCVnFf?from=from_copylink' , note: '待调整'},
                     { id: 3, title: '作品优化流程参考', link: 'https://huixuanjiasu.feishu.cn/docx/BDOkdqNuNocqfOxLVuDcb0A9nwb?from=from_copylink', note: '待调整' },
-                    { id: 4, title: '作品付费/玩法整理', link: 'https://huixuanjiasu.feishu.cn/docx/F9xydAo9EoJ8auxohmdcH1yMnSg?from=from_copylink' , note: '待调整'},
                     { id: 5, title: '两本书付费分享', link: 'https://huixuanjiasu.feishu.cn/docx/VnSUdY2BYofI3MxPBnFcrVQ6nTg?from=from_copylink' , note: '待调整'},
                     { id: 6, title: '什么样的题材和玩法更受欢迎？', link: '#', note: '还在奋笔疾书' },
                     { id: 7, title: '如何设计"钩子"吸引玩家持续阅读和付费？', link: '#' , note: '还在奋笔疾书'},
