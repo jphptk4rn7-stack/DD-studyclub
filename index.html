@@ -1944,7 +1944,7 @@
                     { id: 7, title: '四次元口袋：背包逻辑', link: '#' , note: '还在奋笔疾书' },
                     { id: 8, title: '养成核心：行程安排', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/schedule/', note: '2.0 养成排行程：每周排三格，报名费、疲劳、考核和三种结局', difficulty: 'advanced', duration: '35分钟' },
                     { id: 9, title: '未知领域：地图探索', link: '#' , note: '还在奋笔疾书' },
-                    { id: 10, title: '荣耀永存：成就系统', link: '#'  , note: '还在奋笔疾书'},
+                    { id: 10, title: '成就列表：做成一件事，属性栏里亮一条（以打工人成就为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/achievements/', note: '2.0 成就列表：每条成就一个文字变量，达成了改成「已达成」，放进目标属性在属性栏里亮起来，图文', difficulty: 'advanced', duration: '25分钟' },
                     { id: 11, title: '世子之争向来如此：排行榜上见分晓', link: '#' , note: '还在奋笔疾书' },
                     { id: 12, title: '冒险指南针：任务清单', link: '#'  , note: '还在奋笔疾书'},
                     { id: 13, title: '合成玩法：挑几样材料，按组合出结果（以做饭为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/craft/', note: '2.0 合成：选材料、按组合出不同结果，选项版和自定义UI版两种做法，图文 + 视频', difficulty: 'advanced', duration: '30分钟' },
@@ -1955,7 +1955,10 @@
                     { id: 18, title: '开局自选天赋：开局选一项，影响后面的数值和路线（以入职选天赋为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/pick-talent/', note: '2.0 开局自选天赋：文字变量记下选择、加属性、按天赋分线，选项版和自定义UI版两种做法，图文 + 视频', difficulty: 'intermediate', duration: '20分钟' },
                     { id: 19, title: '强化装备：每点一次都赌一把成功率（以强化勾魂链为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/enhance/', note: '2.0 赌成功率：随机值判成败，成了升一级，不成白扔材料，选项版和自定义UI版两种做法，图文 + 视频', difficulty: 'advanced', duration: '25分钟' },
                     { id: 20, title: '挂机收菜：离开多久就攒多少，回来一把收（以地府灵田种灵米为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/idle-harvest/', note: '2.0 挂机：用服务器时间算离开了多久，按时间给收成、带封顶，选项版和自定义UI版两种做法，图文 + 视频', difficulty: 'advanced', duration: '25分钟' },
-                    { id: 21, title: '悬浮组件：一直挂在屏幕上的小牌子，剧情照常走（以奈何桥发汤的业绩牌为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/float-widget/', note: '2.0 悬浮组件：用「打开UI」把牌子、按钮常驻在屏幕上，数字跟着变量变，用「关闭UI」收走，图文 + 视频', difficulty: 'intermediate', duration: '20分钟' }
+                    { id: 21, title: '悬浮组件：一直挂在屏幕上的小牌子，剧情照常走（以奈何桥发汤的业绩牌为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/float-widget/', note: '2.0 悬浮组件：用「打开UI」把牌子、按钮常驻在屏幕上，数字跟着变量变，用「关闭UI」收走，图文 + 视频', difficulty: 'intermediate', duration: '20分钟' },
+                    { id: 22, title: '布置摆件：买了才出现，摆件跟着变量走（以布置宿舍为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/home-decor/', note: '2.0 家园玩法：逛家具店买家具扣金币、按钮变「已拥有」，回房间买过的才出现，图文 + 视频', difficulty: 'advanced', duration: '30分钟' },
+                    { id: 23, title: '设施升级：条件显示＋变量计算，点一下按钮升一级（以升级灶台为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/home-upgrade/', note: '2.0 家园玩法：灶台等级、开饭回体力、升级花金币，按钮按条件显示「升级 / 金币不够 / 已满级」，图文 + 视频', difficulty: 'advanced', duration: '30分钟' },
+                    { id: 24, title: '主界面大厅：图片＋事件跳转，点哪儿去哪儿（以宿舍大厅为例）', link: 'https://jphptk4rn7-stack.github.io/ai-tutorial/home-lobby/', note: '2.0 家园玩法：一张宿舍图加五个气泡，点气泡跳到对应段落，读完再回大厅接着选，图文 + 视频', difficulty: 'advanced', duration: '25分钟' },
                 ]
             },
             
@@ -2719,6 +2722,7 @@
     </span>
     <span class="be-dot"></span>
 </button>
+
 
 
 
@@ -4144,7 +4148,7 @@ body.ba-open .ba-panel{opacity:1;transform:none;pointer-events:auto}
 /* ===== 点点熊小助手：问答面板 ===== */
 (function () {
   'use strict';
-  var VER = '202612271146';
+  var VER = '202612280153';
   var $ = function (id) { return document.getElementById(id); };
   var KB = null, ready = null, busy = false, lastQ = '', hist = [], greeted = false;
   var ai = { on: false, base: null, checked: false };
